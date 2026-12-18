@@ -1,7 +1,4 @@
 import Link from "next/link";
-import { Plus_Jakarta_Sans } from "next/font/google";
-
-const jakarta = Plus_Jakarta_Sans({ subsets: ["latin"], display: "swap" });
 
 /* ── Logo Component ── */
 function PajakiaLogo({ size = 24 }: { size?: number }) {
@@ -195,7 +192,7 @@ const STEPS = [
 export default function Home() {
   const navLink = `hidden text-sm font-semibold text-[var(--text-secondary)] hover:text-[var(--text)] sm:block ${focus}`;
   return (
-    <div className={`${jakarta.className} min-h-screen bg-white`}>
+    <div className="min-h-screen bg-white">
       <nav className="sticky top-0 z-50 bg-white">
         <div className="mx-auto flex max-w-6xl items-center justify-between px-6 py-4">
           <PajakiaLogo size={28} />
