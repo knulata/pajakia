@@ -4,6 +4,10 @@ const nextConfig: NextConfig = {
   turbopack: {
     root: __dirname,
   },
+  // Google sign-in is not configured yet. Remove this once accounts work.
+  async redirects() {
+    return [{ source: "/login", destination: "/konsultan/coretax", permanent: false }];
+  },
   async rewrites() {
     return [
       {

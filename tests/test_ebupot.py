@@ -1,5 +1,6 @@
 """e-Bupot files must match DJP's converter and never contain guessed data."""
 
+import time
 from xml.etree import ElementTree as ET
 
 import pytest
@@ -152,6 +153,25 @@ def test_decoder():
     assert suggest_fix("sesuatu yang lain")["matched"] is False
 
 
+def test_hostile_input_stays_small_and_fast():
+    start = time.perf_counter()
+    for value in ("1e999999999", "-1E-999999999", "9" * 100_000, 1e300, "NaN", "Infinity"):
+        xml, result = run(dpp=value)
+        assert xml is None and codes(result.errors) == ["AMOUNT_INVALID"]
+        assert len(result.errors[0].value) <= 100
+        run(tarif=value)
+
+    _, result = run(rows=[{}] * 5000)
+    assert len(result.errors) == 200 and result.error_count > 5000
+
+    many = "<BpuBulk><TIN>1</TIN><ListOfBpu>" + "<Bpu/>" * 5001 + "</ListOfBpu></BpuBulk>"
+    assert codes(validate_xml(many).errors) == ["TOO_MANY_RECORDS"]
+
+    for text in ("pph" * 666, "pph" * 300 + "tidak sesuai" * 90, "npwp" * 300 + "15" * 400, "dpp" * 666):
+        suggest_fix(text)
+    assert time.perf_counter() - start < 3
+
+
 @pytest.mark.asyncio
 async def test_api():
     body = {"jenis": "bppu", "bukti_potong": [BPPU_ROW], "pemotong_npwp": PAYER, "masa": 1, "tahun": 2025}
@@ -165,4 +185,5 @@ async def test_api():
         assert check.json()["is_valid"] and check.json()["xml"] == ok.text
         valid = await client.post(f"{base}/validate", json={"xml_content": ok.text})
         assert valid.json()["is_valid"]
+        assert (await client.post(f"{base}/decode-error", json={"error_message": "x" * 2001})).status_code == 422
         assert (await client.get(f"{base}/known-errors")).json()["total"] == len(CHECKS)

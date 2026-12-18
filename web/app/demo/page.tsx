@@ -154,6 +154,7 @@ export default function DemoPage() {
               </div>
               <textarea
                 aria-label="Pesan error Coretax"
+                maxLength={2000}
                 rows={3}
                 value={message}
                 onChange={(e) => { setMessage(e.target.value); setDecoded(null); }}

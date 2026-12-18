@@ -17,6 +17,8 @@ export type CheckResult = {
   is_valid: boolean;
   kind: Kind | null;
   total_records: number;
+  error_count: number;
+  warning_count: number;
   errors: Issue[];
   warnings: Issue[];
 };

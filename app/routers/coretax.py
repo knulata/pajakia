@@ -16,6 +16,7 @@ from app.models.client import Client
 from app.models.audit_log import AuditLog
 from app.models.coretax_submission import CoretaxSubmission, SubmissionStatus
 from app.services.coretax import CHECKS, generate, suggest_fix, validate_xml
+from app.services.coretax.ebupot import MAX_RECORDS, MAX_XML_CHARS
 from app.services.coretax.retry_queue import (
     queue_submission,
     get_pending_submissions,
@@ -31,7 +32,7 @@ router = APIRouter(prefix="/coretax", tags=["coretax"])
 
 class EbupotRequest(BaseModel):
     jenis: Literal["bppu", "bp21"]
-    bukti_potong: list[dict] = Field(max_length=5000)
+    bukti_potong: list[dict] = Field(max_length=MAX_RECORDS)
     pemotong_npwp: str
     masa: int
     tahun: int
@@ -60,7 +61,7 @@ def check_ebupot(data: EbupotRequest):
 
 
 class ValidateRequest(BaseModel):
-    xml_content: str
+    xml_content: str = Field(max_length=MAX_XML_CHARS)
 
 
 @router.post("/validate")
@@ -74,7 +75,7 @@ def validate(data: ValidateRequest):
 # ──────────────────────────────────────────
 
 class ErrorDecodeRequest(BaseModel):
-    error_message: str
+    error_message: str = Field(max_length=2000)
 
 
 @router.post("/decode-error")

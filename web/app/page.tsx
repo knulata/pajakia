@@ -71,10 +71,10 @@ export default function Home() {
               Harga
             </Link>
             <Link
-              href="/login"
+              href="/konsultan/coretax"
               className="rounded-lg bg-[var(--primary)] px-4 py-2 text-sm font-semibold text-white hover:bg-[var(--primary-dark)]"
             >
-              Masuk
+              Buka Alat
             </Link>
           </div>
         </div>

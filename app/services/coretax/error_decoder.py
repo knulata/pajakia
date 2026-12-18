@@ -23,6 +23,7 @@ class DecodedError:
 
 
 # Pattern → DecodedError mapping. Order matters (most specific first).
+# Gaps are bounded: chained ".*" backtracks badly on long pasted text.
 ERROR_PATTERNS: list[tuple[str, DecodedError]] = [
     (
         # https://news.ddtc.co.id/berita/nasional/1818523/
@@ -37,7 +38,7 @@ ERROR_PATTERNS: list[tuple[str, DecodedError]] = [
         ),
     ),
     (
-        r"(?i)pph.*(tidak sesuai|mismatch).*(dpp|tarif)|(dpp|tarif).*tidak sesuai",
+        r"(?i)pph.{0,80}(tidak sesuai|mismatch).{0,80}(dpp|tarif)|(dpp|tarif).{0,80}tidak sesuai",
         DecodedError(
             code="TAX_MISMATCH",
             title="PPh tidak sesuai dengan DPP dan tarif",
@@ -48,7 +49,7 @@ ERROR_PATTERNS: list[tuple[str, DecodedError]] = [
         ),
     ),
     (
-        r"(?i)npwp.*15.*digit|npwp.*length.*15",
+        r"(?i)npwp.{0,80}15.{0,80}digit|npwp.{0,80}length.{0,80}15",
         DecodedError(
             code="NPWP_OLD_FORMAT",
             title="NPWP masih format 15 digit lama",
@@ -59,7 +60,7 @@ ERROR_PATTERNS: list[tuple[str, DecodedError]] = [
         ),
     ),
     (
-        r"(?i)scientific.*notation|1\.\d+e\+",
+        r"(?i)scientific.{0,80}notation|1\.\d+e\+",
         DecodedError(
             code="EXCEL_SCIENTIFIC",
             title="Excel mengubah NPWP jadi notasi ilmiah",
@@ -70,7 +71,7 @@ ERROR_PATTERNS: list[tuple[str, DecodedError]] = [
         ),
     ),
     (
-        r"(?i)forbidden.*character|invalid.*character|illegal.*character",
+        r"(?i)forbidden.{0,80}character|invalid.{0,80}character|illegal.{0,80}character",
         DecodedError(
             code="FORBIDDEN_CHAR",
             title="Karakter terlarang dalam data",
@@ -81,7 +82,7 @@ ERROR_PATTERNS: list[tuple[str, DecodedError]] = [
         ),
     ),
     (
-        r"(?i)file.*too.*large|exceeds.*size.*limit",
+        r"(?i)file.{0,80}too.{0,80}large|exceeds.{0,80}size.{0,80}limit",
         DecodedError(
             code="FILE_TOO_LARGE",
             title="File terlalu besar",
@@ -92,7 +93,7 @@ ERROR_PATTERNS: list[tuple[str, DecodedError]] = [
         ),
     ),
     (
-        r"(?i)duplicate.*nomor|nomor.*duplicate|nomor bukti.*sudah ada",
+        r"(?i)duplicate.{0,80}nomor|nomor.{0,80}duplicate|nomor bukti.{0,80}sudah ada",
         DecodedError(
             code="DUPLICATE_NOMOR",
             title="Nomor bukti potong duplikat",
@@ -103,7 +104,7 @@ ERROR_PATTERNS: list[tuple[str, DecodedError]] = [
         ),
     ),
     (
-        r"(?i)invalid.*date|format.*tanggal|date.*format",
+        r"(?i)invalid.{0,80}date|format.{0,80}tanggal|date.{0,80}format",
         DecodedError(
             code="INVALID_DATE",
             title="Format tanggal salah",
@@ -114,7 +115,7 @@ ERROR_PATTERNS: list[tuple[str, DecodedError]] = [
         ),
     ),
     (
-        r"(?i)kode.*objek.*pajak|kop.*invalid|invalid.*tax.*code",
+        r"(?i)kode.{0,80}objek.{0,80}pajak|kop.{0,80}invalid|invalid.{0,80}tax.{0,80}code",
         DecodedError(
             code="INVALID_KOP",
             title="Kode Objek Pajak tidak valid",
@@ -125,7 +126,7 @@ ERROR_PATTERNS: list[tuple[str, DecodedError]] = [
         ),
     ),
     (
-        r"(?i)session.*expired|timeout|sesi.*berakhir",
+        r"(?i)session.{0,80}expired|timeout|sesi.{0,80}berakhir",
         DecodedError(
             code="SESSION_EXPIRED",
             title="Sesi Coretax kedaluwarsa",
@@ -136,7 +137,7 @@ ERROR_PATTERNS: list[tuple[str, DecodedError]] = [
         ),
     ),
     (
-        r"(?i)maintenance|sedang dalam pemeliharaan|service.*unavailable|503",
+        r"(?i)maintenance|sedang dalam pemeliharaan|service.{0,80}unavailable|503",
         DecodedError(
             code="MAINTENANCE",
             title="Coretax sedang maintenance",
@@ -147,7 +148,7 @@ ERROR_PATTERNS: list[tuple[str, DecodedError]] = [
         ),
     ),
     (
-        r"(?i)faktur.*tidak.*muncul|data.*tidak.*tampil|missing.*data",
+        r"(?i)faktur.{0,80}tidak.{0,80}muncul|data.{0,80}tidak.{0,80}tampil|missing.{0,80}data",
         DecodedError(
             code="DATA_NOT_DISPLAYED",
             title="Data faktur tidak muncul setelah upload",
@@ -158,7 +159,7 @@ ERROR_PATTERNS: list[tuple[str, DecodedError]] = [
         ),
     ),
     (
-        r"(?i)e-?bupot|bukti.*potong",
+        r"(?i)e-?bupot|bukti.{0,80}potong",
         DecodedError(
             code="EBUPOT_GENERIC",
             title="Error pada upload e-Bupot",

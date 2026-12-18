@@ -12,7 +12,7 @@ repaired NPWP can look valid while belonging to somebody else.
 import re
 from dataclasses import asdict, dataclass, field
 from datetime import date, datetime
-from decimal import Decimal, InvalidOperation
+from decimal import Decimal
 from xml.etree import ElementTree as ET
 from xml.sax.saxutils import escape
 
@@ -25,6 +25,11 @@ DOCUMENT_TYPES = (
 )
 PTKP_STATUSES = ("TK/0", "TK/1", "TK/2", "TK/3", "K/0", "K/1", "K/2", "K/3")
 PAYMENT_OPTIONS = ("N/A", "Imprest", "Direct")
+MAX_RECORDS = 5000
+MAX_XML_CHARS = 4_000_000
+MAX_LISTED_ISSUES = 200  # per severity; the counts stay exact
+# Plain decimals only: formatting "1e999999999" would expand to gigabytes
+PLAIN_NUMBER = re.compile(r"-?[0-9]{1,20}(\.[0-9]{1,20})?")
 ARTICLE_17_RATES = {Decimal(r) for r in (5, 15, 25, 30, 35)}
 MONTHS = {
     name: i
@@ -96,6 +101,7 @@ CHECKS = {
     "WRONG_FORMAT": ("Struktur file tidak sesuai format impor DJP",
                      "Gunakan format BpuBulk (BPPU) atau Bp21Bulk (BP21)."),
     "NO_RECORDS": ("Tidak ada bukti potong di dalam file", "Isi minimal satu baris data."),
+    "TOO_MANY_RECORDS": (f"Lebih dari {MAX_RECORDS} bukti potong dalam satu file", "Bagi menjadi beberapa file."),
     "FIELD_EMPTY": ("Kolom wajib kosong", "Lengkapi kolom ini. Kolom kosong dapat menggagalkan impor."),
     "ID_DAMAGED": ("Nomor rusak karena Excel (notasi ilmiah)",
                    "Digit yang hilang tidak bisa dipulihkan. Format kolom sebagai Text, lalu ketik ulang nomornya."),
@@ -137,22 +143,32 @@ class Result:
     total_records: int = 0
     errors: list[Issue] = field(default_factory=list)
     warnings: list[Issue] = field(default_factory=list)
+    error_count: int = 0
+    warning_count: int = 0
 
     @property
     def is_valid(self) -> bool:
-        return not self.errors
+        return self.error_count == 0
 
     def add(self, code: str, row: int | None = None, name: str | None = None, value: str | None = None,
             warning: bool = False) -> None:
         label, fix = CHECKS[code]
+        if warning:
+            self.warning_count += 1
+        else:
+            self.error_count += 1
         target = self.warnings if warning else self.errors
-        target.append(Issue("warning" if warning else "error", code, label, fix, row, name, value or None))
+        if len(target) < MAX_LISTED_ISSUES:
+            shown = value[:100] if value else None
+            target.append(Issue("warning" if warning else "error", code, label, fix, row, name, shown))
 
     def to_dict(self) -> dict:
         return {
             "is_valid": self.is_valid,
             "kind": self.kind,
             "total_records": self.total_records,
+            "error_count": self.error_count,
+            "warning_count": self.warning_count,
             "errors": [asdict(i) for i in self.errors],
             "warnings": [asdict(i) for i in self.warnings],
         }
@@ -188,13 +204,9 @@ def clean_number(value) -> str:
         number = text.replace(",", "")
     else:
         number = text.replace(",", ".") if text.count(",") == 1 and "." not in text else text
-    try:
-        parsed = Decimal(number)
-    except InvalidOperation:
+    if not PLAIN_NUMBER.fullmatch(number):
         return text
-    if not parsed.is_finite():
-        return text
-    plain = format(parsed, "f")
+    plain = format(Decimal(number), "f")
     return plain.rstrip("0").rstrip(".") if "." in plain else plain
 
 
@@ -277,7 +289,7 @@ def build_records(kind: str, rows: list[dict], tin: str, month: int, year: int) 
 # ── Checking ──
 
 def _decimal(text: str) -> Decimal | None:
-    return Decimal(text) if re.fullmatch(r"\d+(\.\d+)?", text) else None
+    return Decimal(text) if PLAIN_NUMBER.fullmatch(text) and text[0] != "-" else None
 
 
 def _iso(text: str) -> date | None:
@@ -442,6 +454,11 @@ def validate_xml(content: str) -> Result:
     if kind is None or container is None:
         result = Result(kind=kind)
         result.add("WRONG_FORMAT", value=root.tag)
+        return result
+
+    if len(container) > MAX_RECORDS:
+        result = Result(kind=kind, total_records=len(container))
+        result.add("TOO_MANY_RECORDS")
         return result
 
     form = FORMS[kind]

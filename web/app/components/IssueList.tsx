@@ -1,13 +1,14 @@
 import type { CheckResult } from "../lib/ebupot";
 
 export default function IssueList({ result }: { result: CheckResult }) {
-  const issues = [...result.errors, ...result.warnings];
+  const issues = [...result.errors, ...result.warnings].slice(0, 100);
+  const hidden = result.error_count + result.warning_count - issues.length;
   return (
     <div role="status" className="space-y-2">
       <p className={`text-sm font-bold ${result.errors.length ? "text-red-800" : "text-[var(--text)]"}`}>
-        {result.total_records} bukti potong diperiksa: {result.errors.length} kesalahan, {result.warnings.length} peringatan
+        {result.total_records} bukti potong diperiksa: {result.error_count} kesalahan, {result.warning_count} peringatan
       </p>
-      {issues.slice(0, 100).map((issue, i) => {
+      {issues.map((issue, i) => {
         const isError = issue.severity === "error";
         return (
           <div key={i} className={`rounded-lg p-3 text-sm ${isError ? "bg-red-50 text-red-800" : "bg-yellow-50 text-yellow-900"}`}>
@@ -25,7 +26,7 @@ export default function IssueList({ result }: { result: CheckResult }) {
           </div>
         );
       })}
-      {issues.length > 100 && <p className="text-xs">Dan {issues.length - 100} lainnya.</p>}
+      {hidden > 0 && <p className="text-xs">Dan {hidden} lainnya.</p>}
     </div>
   );
 }
