@@ -135,10 +135,10 @@ export default function KalkulatorPage() {
             Pajakia
           </Link>
           <Link
-            href="/dashboard"
+            href="/konsultan/coretax"
             className="rounded-lg bg-[var(--primary)] px-4 py-2 text-sm font-semibold text-white hover:bg-[var(--primary-dark)]"
           >
-            Dashboard
+            Coba Gratis
           </Link>
         </div>
       </nav>
@@ -342,13 +342,13 @@ export default function KalkulatorPage() {
                 {/* CTA */}
                 <div className="rounded-2xl border border-[var(--border)] bg-white p-6 text-center shadow-sm">
                   <p className="mb-3 text-sm text-[var(--text-secondary)]">
-                    Mau langsung siapkan SPT Tahunan Anda?
+                    Konsultan pajak? Ubah Excel klien menjadi XML bukti potong.
                   </p>
                   <Link
-                    href="/dashboard"
+                    href="/konsultan/coretax"
                     className="inline-block rounded-lg bg-[var(--primary)] px-6 py-3 font-semibold text-white hover:bg-[var(--primary-dark)]"
                   >
-                    Siapkan SPT — Rp 99.000
+                    Buat XML Sekarang
                   </Link>
                 </div>
               </div>

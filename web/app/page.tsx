@@ -213,7 +213,7 @@ export default function Home() {
         <div className="mx-auto max-w-6xl px-6 pt-14 md:pt-20">
           <div className="grid gap-8 lg:grid-cols-[1.35fr_1fr] lg:items-end lg:gap-14">
             <h1 className="text-[2.6rem] font-extrabold leading-[1.05] tracking-[-0.03em] md:text-5xl lg:text-[4rem]">
-              <span className="sm:block">Excel klien masuk,</span> <span className="sm:block">XML Coretax keluar.</span>
+              <span className="sm:block">Ubah Excel klien</span> <span className="sm:block">jadi XML Coretax.</span>
             </h1>
             <div>
               <p className="text-lg leading-relaxed">
