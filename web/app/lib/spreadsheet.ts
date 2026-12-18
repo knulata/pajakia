@@ -9,8 +9,13 @@ export type Source = { type: "column"; column: number } | { type: "fixed"; value
 export type Mapping = Record<string, Source>;
 
 const ID_FIELDS = ["npwp_penerima", "id_tku_penerima", "id_tku_pemotong"];
-// Differ per file, so they are never remembered
-const NOT_REMEMBERED = ["npwp_penerima", "tanggal_dokumen", "tanggal_pemotongan", "nomor_dokumen", "nomor_sp2d", "dpp", "penghasilan_bruto"];
+// The only typed value we remember. Anything else (ID TKU, tax code, rate, dates) could belong
+// to one client and be wrong for the next client whose file has the same columns.
+const REMEMBERED_VALUES = ["jenis_dokumen"];
+const safeToRemember = (mapping: Mapping): Mapping =>
+  Object.fromEntries(
+    Object.entries(mapping).filter(([field, s]) => s.type === "column" || (s.type === "fixed" && REMEMBERED_VALUES.includes(field)))
+  );
 
 export const fieldsOf = (kind: Kind) => [...FORMS[kind].required, ...FORMS[kind].optional];
 
@@ -185,7 +190,7 @@ const signature = (headers: string[], kind: Kind) => `${kind}|${headers.map(norm
 function layouts(): [string, Mapping][] {
   try {
     const saved = JSON.parse(localStorage.getItem(STORE) || "[]");
-    return Array.isArray(saved) ? saved : [];
+    return Array.isArray(saved) ? saved.map(([key, mapping]) => [key, safeToRemember(mapping)]) : [];
   } catch {
     return [];
   }
@@ -198,11 +203,8 @@ export function recallLayout(headers: string[], kind: Kind): Mapping | null {
 
 export function rememberLayout(headers: string[], kind: Kind, mapping: Mapping) {
   const key = signature(headers, kind);
-  const kept = Object.fromEntries(
-    Object.entries(mapping).filter(([field, s]) => s.type === "column" || (s.type === "fixed" && !NOT_REMEMBERED.includes(field)))
-  );
   try {
-    localStorage.setItem(STORE, JSON.stringify([[key, kept], ...layouts().filter(([k]) => k !== key)].slice(0, 50)));
+    localStorage.setItem(STORE, JSON.stringify([[key, safeToRemember(mapping)], ...layouts().filter(([k]) => k !== key)].slice(0, 50)));
   } catch {
     // Private browsing or full storage: the tool still works, it just does not remember
   }
