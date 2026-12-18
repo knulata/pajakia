@@ -1,11 +1,11 @@
-"""Coretax integration API — XML generation, validation, error decoding, retry queue."""
+"""Coretax API — e-Bupot XML in DJP's import format, checks, error decoding, retry queue."""
 
 import logging
-from dataclasses import asdict
+from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query
-from fastapi.responses import Response
-from pydantic import BaseModel
+from fastapi.responses import JSONResponse, Response
+from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, func
 
@@ -15,20 +15,7 @@ from app.models.user import User
 from app.models.client import Client
 from app.models.audit_log import AuditLog
 from app.models.coretax_submission import CoretaxSubmission, SubmissionStatus
-from app.services.coretax import (
-    generate_ebupot_xml,
-    generate_efaktur_xml,
-    generate_spt_masa_pph21_xml,
-    sanitize_npwp,
-    sanitize_nik,
-    sanitize_filename,
-    sanitize_currency,
-    sanitize_date,
-    validate_ebupot_xml,
-    validate_efaktur_xml,
-    KNOWN_CORETAX_ERRORS,
-    suggest_fix,
-)
+from app.services.coretax import CHECKS, generate, suggest_fix, validate_xml
 from app.services.coretax.retry_queue import (
     queue_submission,
     get_pending_submissions,
@@ -39,171 +26,47 @@ router = APIRouter(prefix="/coretax", tags=["coretax"])
 
 
 # ──────────────────────────────────────────
-# XML Generation
+# XML generation and checks
 # ──────────────────────────────────────────
 
 class EbupotRequest(BaseModel):
-    bukti_potong: list[dict]
+    jenis: Literal["bppu", "bp21"]
+    bukti_potong: list[dict] = Field(max_length=5000)
     pemotong_npwp: str
-    pemotong_nama: str
     masa: int
     tahun: int
 
 
 @router.post("/xml/ebupot")
-async def xml_ebupot(data: EbupotRequest):
-    """Generate Coretax-compatible e-Bupot XML from bukti potong data."""
-    xml = generate_ebupot_xml(
-        bukti_potong_list=data.bukti_potong,
-        pemotong_npwp=data.pemotong_npwp,
-        pemotong_nama=data.pemotong_nama,
-        masa=data.masa,
-        tahun=data.tahun,
-    )
+def xml_ebupot(data: EbupotRequest):
+    """Build the import file. Returns 422 with the list of problems if any row has errors."""
+    xml, result = generate(data.jenis, data.bukti_potong, data.pemotong_npwp, data.masa, data.tahun)
+    if xml is None:
+        return JSONResponse(result.to_dict(), status_code=422)
     return Response(
         content=xml,
         media_type="application/xml",
         headers={
-            "Content-Disposition": f"attachment; filename=ebupot_{data.tahun}{data.masa:02d}.xml",
+            "Content-Disposition": f"attachment; filename={data.jenis}_{data.tahun}{data.masa:02d}.xml",
         },
     )
 
 
-@router.post("/xml/ebupot/preview")
-async def xml_ebupot_preview(data: EbupotRequest):
-    """Same as /xml/ebupot but returns XML as JSON string for preview (no download)."""
-    xml = generate_ebupot_xml(
-        bukti_potong_list=data.bukti_potong,
-        pemotong_npwp=data.pemotong_npwp,
-        pemotong_nama=data.pemotong_nama,
-        masa=data.masa,
-        tahun=data.tahun,
-    )
-    validation = validate_ebupot_xml(xml)
-    return {
-        "xml": xml,
-        "validation": {
-            "is_valid": validation.is_valid,
-            "total_records": validation.total_records,
-            "errors": [asdict(e) for e in validation.errors],
-            "warnings": [asdict(w) for w in validation.warnings],
-        },
-    }
+@router.post("/check/ebupot")
+def check_ebupot(data: EbupotRequest):
+    """Check rows without building the file. Includes the XML when there are no errors."""
+    xml, result = generate(data.jenis, data.bukti_potong, data.pemotong_npwp, data.masa, data.tahun)
+    return {**result.to_dict(), "xml": xml}
 
-
-class EfakturRequest(BaseModel):
-    faktur: list[dict]
-    seller_npwp: str
-    seller_nama: str
-    masa: int
-    tahun: int
-    ppn_rate: float = 0.11
-
-
-@router.post("/xml/efaktur")
-async def xml_efaktur(data: EfakturRequest):
-    """Generate Coretax-compatible e-Faktur XML."""
-    xml = generate_efaktur_xml(
-        faktur_list=data.faktur,
-        seller_npwp=data.seller_npwp,
-        seller_nama=data.seller_nama,
-        masa=data.masa,
-        tahun=data.tahun,
-        ppn_rate=data.ppn_rate,
-    )
-    return Response(
-        content=xml,
-        media_type="application/xml",
-        headers={
-            "Content-Disposition": f"attachment; filename=efaktur_{data.tahun}{data.masa:02d}.xml",
-        },
-    )
-
-
-class SPTMasaPPh21Request(BaseModel):
-    employees: list[dict]
-    pemotong_npwp: str
-    pemotong_nama: str
-    masa: int
-    tahun: int
-
-
-@router.post("/xml/spt-masa-pph21")
-async def xml_spt_masa_pph21(data: SPTMasaPPh21Request):
-    """Generate Coretax SPT Masa PPh 21 XML."""
-    xml = generate_spt_masa_pph21_xml(
-        employees=data.employees,
-        pemotong_npwp=data.pemotong_npwp,
-        pemotong_nama=data.pemotong_nama,
-        masa=data.masa,
-        tahun=data.tahun,
-    )
-    return Response(
-        content=xml,
-        media_type="application/xml",
-        headers={
-            "Content-Disposition": f"attachment; filename=spt_masa_pph21_{data.tahun}{data.masa:02d}.xml",
-        },
-    )
-
-
-# ──────────────────────────────────────────
-# Validation
-# ──────────────────────────────────────────
 
 class ValidateRequest(BaseModel):
     xml_content: str
-    type: str  # "ebupot" | "efaktur"
 
 
 @router.post("/validate")
-async def validate_xml(data: ValidateRequest):
-    """Pre-flight validate XML against the 22 known Coretax errors."""
-    if data.type == "ebupot":
-        result = validate_ebupot_xml(data.xml_content)
-    elif data.type == "efaktur":
-        result = validate_efaktur_xml(data.xml_content)
-    else:
-        raise HTTPException(400, "type must be 'ebupot' or 'efaktur'")
-
-    return {
-        "is_valid": result.is_valid,
-        "total_records": result.total_records,
-        "errors": [asdict(e) for e in result.errors],
-        "warnings": [asdict(w) for w in result.warnings],
-        "summary": {
-            "errors_count": len(result.errors),
-            "warnings_count": len(result.warnings),
-            "auto_fixable": all(
-                KNOWN_CORETAX_ERRORS.get(e.code.replace("ERR-CT-", "").replace("WARN-CT-", ""), {}).get("auto_fixable", False)
-                for e in result.errors
-            ) if result.errors else True,
-        },
-    }
-
-
-# ──────────────────────────────────────────
-# Sanitization (single field)
-# ──────────────────────────────────────────
-
-class SanitizeRequest(BaseModel):
-    npwp: str | None = None
-    nik: str | None = None
-    filename: str | None = None
-    currency: str | None = None
-    date: str | None = None
-
-
-@router.post("/sanitize")
-async def sanitize_fields(data: SanitizeRequest):
-    """Clean a batch of fields — fixes Excel scientific notation, formats, etc."""
-    return {
-        "npwp": sanitize_npwp(data.npwp) if data.npwp is not None else None,
-        "nik": sanitize_nik(data.nik) if data.nik is not None else None,
-        "filename": sanitize_filename(data.filename) if data.filename is not None else None,
-        "currency": sanitize_currency(data.currency) if data.currency is not None else None,
-        "date": sanitize_date(data.date) if data.date is not None else None,
-    }
+def validate(data: ValidateRequest):
+    """Check an existing BPPU or BP21 import file."""
+    return validate_xml(data.xml_content).to_dict()
 
 
 # ──────────────────────────────────────────
@@ -221,14 +84,11 @@ async def decode_error(data: ErrorDecodeRequest):
 
 
 @router.get("/known-errors")
-async def list_known_errors():
-    """Return the catalog of 22 known Coretax errors with fixes."""
+def list_checks():
+    """Every check run on an e-Bupot file, with the fix for each."""
     return {
-        "total": len(KNOWN_CORETAX_ERRORS),
-        "errors": [
-            {"key": k, **v}
-            for k, v in KNOWN_CORETAX_ERRORS.items()
-        ],
+        "total": len(CHECKS),
+        "errors": [{"code": code, "label": label, "fix": fix} for code, (label, fix) in CHECKS.items()],
     }
 
 
@@ -379,17 +239,10 @@ async def cancel_submission(
 
 @router.get("/status")
 async def coretax_status():
-    """Public endpoint — returns current Coretax health status.
-
-    Used by the browser extension to warn users when Coretax is down.
-    """
-    # In production, this would ping coretax.pajak.go.id and check response.
-    # For now, return a static OK with maintenance window info.
+    """We do not monitor Coretax yet, so never claim that it is up."""
     return {
-        "status": "operational",
-        "last_checked": "2026-04-09T00:00:00Z",
-        "known_maintenance": [
-            # Example: {"start": "2026-04-15T22:00:00Z", "end": "2026-04-16T06:00:00Z"}
-        ],
-        "message": "Coretax is operational. Pajakia akan auto-retry jika ada masalah.",
+        "status": "unknown",
+        "last_checked": None,
+        "known_maintenance": [],
+        "message": "Pajakia belum memantau status Coretax.",
     }

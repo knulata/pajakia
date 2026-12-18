@@ -135,7 +135,7 @@ export default function DashboardPage() {
                 Upload Bukti Potong atau Dokumen Pajak
               </h3>
               <p className="mb-4 text-sm text-[var(--text-secondary)]">
-                Drag & drop foto atau PDF — AI akan mengekstrak data otomatis
+                Contoh tampilan. File yang dipilih di sini belum dikirim atau diproses.
               </p>
               <input
                 ref={fileRef}
@@ -170,9 +170,9 @@ export default function DashboardPage() {
                 className="rounded-xl border border-[var(--border)] bg-white p-6 shadow-sm hover:shadow-md transition-shadow"
               >
                 <div className="mb-2 text-2xl">💬</div>
-                <h3 className="font-bold">Kirim via WhatsApp</h3>
+                <h3 className="font-bold">Tanya via WhatsApp</h3>
                 <p className="mt-1 text-sm text-[var(--text-secondary)]">
-                  Foto bukti potong langsung dari HP
+                  Dibalas langsung oleh tim kami
                 </p>
               </Link>
             </div>

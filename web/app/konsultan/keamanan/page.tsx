@@ -10,7 +10,7 @@ export default function SecurityPage() {
 
   return (
     <div className="space-y-6">
-      <div><h1 className="text-2xl font-extrabold">Keamanan</h1><p className="text-sm text-[var(--text-secondary)]">Pengaturan keamanan akun konsultan</p></div>
+      <div><h1 className="text-2xl font-extrabold">Keamanan</h1><p className="text-sm text-[var(--text-secondary)]">Pengaturan keamanan akun konsultan</p><p className="mt-3 rounded-xl border border-yellow-300 bg-yellow-50 p-4 text-sm text-yellow-900"><strong>Contoh tampilan.</strong> Akun dan penyimpanan data belum aktif, jadi pengaturan di halaman ini belum berfungsi.</p></div>
 
       <div className="rounded-xl border border-[var(--border)] bg-white shadow-sm">
         <div className="border-b border-[var(--border)] px-6 py-4">
@@ -73,10 +73,10 @@ export default function SecurityPage() {
         <div className="border-b border-[var(--border)] px-6 py-4"><h2 className="font-bold">Privasi Data</h2></div>
         <div className="p-6 space-y-4">
           <div className="grid gap-4 sm:grid-cols-2">
-            <div className="rounded-lg border border-[var(--border)] p-4"><div className="text-sm font-medium">Enkripsi Data</div><div className="mt-1 text-xs text-[var(--text-secondary)]">NPWP & NIK dienkripsi AES-256-GCM</div><span className="mt-2 inline-block rounded-full bg-green-100 px-2 py-0.5 text-xs font-semibold text-green-800">Aktif</span></div>
-            <div className="rounded-lg border border-[var(--border)] p-4"><div className="text-sm font-medium">Transfer Data</div><div className="mt-1 text-xs text-[var(--text-secondary)]">Sesuai UU PDP — dengan consent, safeguard kontraktual, dan enkripsi in-transit</div><span className="mt-2 inline-block rounded-full bg-green-100 px-2 py-0.5 text-xs font-semibold text-green-800">Compliant</span></div>
-            <div className="rounded-lg border border-[var(--border)] p-4"><div className="text-sm font-medium">Retensi Data</div><div className="mt-1 text-xs text-[var(--text-secondary)]">Data disimpan 5 tahun sesuai UU Perpajakan</div><span className="mt-2 inline-block rounded-full bg-blue-100 px-2 py-0.5 text-xs font-semibold text-blue-800">5 Tahun</span></div>
-            <div className="rounded-lg border border-[var(--border)] p-4"><div className="text-sm font-medium">Audit Log</div><div className="mt-1 text-xs text-[var(--text-secondary)]">Setiap akses data dicatat otomatis</div><span className="mt-2 inline-block rounded-full bg-green-100 px-2 py-0.5 text-xs font-semibold text-green-800">Aktif</span></div>
+            <div className="rounded-lg border border-[var(--border)] p-4"><div className="text-sm font-medium">Enkripsi Data</div><div className="mt-1 text-xs text-[var(--text-secondary)]">NPWP & NIK dienkripsi AES-256-GCM</div><span className="mt-2 inline-block rounded-full bg-gray-100 px-2 py-0.5 text-xs font-semibold text-gray-700">Direncanakan</span></div>
+            <div className="rounded-lg border border-[var(--border)] p-4"><div className="text-sm font-medium">Transfer Data</div><div className="mt-1 text-xs text-[var(--text-secondary)]">Persetujuan klien dan enkripsi saat pengiriman</div><span className="mt-2 inline-block rounded-full bg-gray-100 px-2 py-0.5 text-xs font-semibold text-gray-700">Direncanakan</span></div>
+            <div className="rounded-lg border border-[var(--border)] p-4"><div className="text-sm font-medium">Retensi Data</div><div className="mt-1 text-xs text-[var(--text-secondary)]">Data disimpan 5 tahun sesuai UU Perpajakan</div><span className="mt-2 inline-block rounded-full bg-gray-100 px-2 py-0.5 text-xs font-semibold text-gray-700">Direncanakan</span></div>
+            <div className="rounded-lg border border-[var(--border)] p-4"><div className="text-sm font-medium">Audit Log</div><div className="mt-1 text-xs text-[var(--text-secondary)]">Setiap akses data dicatat otomatis</div><span className="mt-2 inline-block rounded-full bg-gray-100 px-2 py-0.5 text-xs font-semibold text-gray-700">Direncanakan</span></div>
           </div>
           <div className="flex gap-2 pt-2">
             <button className="rounded-lg border border-[var(--border)] px-4 py-2 text-sm hover:bg-gray-50">Export Semua Data Saya</button>

@@ -2,83 +2,41 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import IssueList from "../components/IssueList";
+import { checkRows, decodeError, type CheckResult, type Decoded, type Row } from "../lib/ebupot";
 
-const API = `${process.env.NEXT_PUBLIC_API_URL || ""}/api/v1/coretax`;
 const WA_NUMBER = "628131102445";
 
 const STEPS = ["Error Decoder", "Rapikan Data", "Validator", "Masalah Anda"];
 
 const SAMPLE_ERRORS = [
   "Invalid NPWP format in row 14, 15 digits only",
-  "Nomor bukti potong sudah ada",
+  "Value cannot be null",
   "Invalid date format in row 3",
 ];
 
-type Row = {
-  nama_penerima: string;
-  npwp_penerima: string;
-  nik_penerima: string;
-  kode_objek_pajak: string;
-  penghasilan_bruto: number;
-  tarif: number;
-  pph_dipotong: number;
-  nomor_bukti_potong: string;
-  tanggal_bukti_potong: string;
+// Fictional data
+const base: Row = {
+  kode_objek_pajak: "24-104-08", dpp: "10000000", tarif: "2", jenis_dokumen: "CommercialInvoice",
+  tanggal_dokumen: "15/01/2026", tanggal_pemotongan: "31/01/2026",
 };
+const PAYER = "0098765432109000";
 
-function row(nama: string, npwp: string, kode: string, bruto: number, pph: number, nomor: string, tanggal: string): Row {
-  return {
-    nama_penerima: nama,
-    npwp_penerima: npwp,
-    nik_penerima: "3201234567890001",
-    kode_objek_pajak: kode,
-    penghasilan_bruto: bruto,
-    tarif: 5,
-    pph_dipotong: pph,
-    nomor_bukti_potong: nomor,
-    tanggal_bukti_potong: tanggal,
-  };
-}
-
-// Fictional data. Formats are messy on purpose.
-const MESSY_ROWS = [
-  row("Andi Wijaya", "01.234.567.8-901.000", "21-100-01", 10_000_000, 500_000, "BP-001", "31/01/2026"),
-  row("Siti Rahma", "023456789012000", "21-100-01", 8_000_000, 400_000, "BP-002", "31-01-2026"),
+const MESSY_ROWS: Row[] = [
+  { ...base, npwp_penerima: "01.234.567.8-901.000", nomor_dokumen: "INV-001", dpp: "Rp 10.000.000" },
+  { ...base, npwp_penerima: "023456789012000", nomor_dokumen: "INV-002", dpp: "8,000,000", tanggal_pemotongan: "31-01-2026" },
 ];
 
-// Fictional data with three mistakes: empty tax code, duplicate number, wrong PPh.
-const FAULTY_ROWS = [
-  row("Andi Wijaya", "0012345678901000", "21-100-01", 10_000_000, 500_000, "BP-001", "2026-01-31"),
-  row("Siti Rahma", "0023456789012000", "", 8_000_000, 400_000, "BP-002", "2026-01-31"),
-  row("Budi Santoso", "0034567890123000", "21-100-01", 12_000_000, 500_000, "BP-001", "2026-01-31"),
+// One problem per row: wrong form's tax code, empty document number, NPWP damaged by Excel
+const FAULTY_ROWS: Row[] = [
+  { ...base, npwp_penerima: "0012345678901000", nomor_dokumen: "INV-001", kode_objek_pajak: "21-100-07" },
+  { ...base, npwp_penerima: "0023456789012000", nomor_dokumen: "" },
+  { ...base, npwp_penerima: "3.45679E+14", nomor_dokumen: "INV-003" },
 ];
 
-type Decoded = { matched: boolean; title: string; explanation: string; fix: string };
-type Issue = { code: string; label: string; location: string; fix: string };
-type Validation = { total_records: number; errors: Issue[]; warnings: Issue[] };
+const CLEANED_TAGS = ["CounterpartTin", "TaxBase", "WithholdingDate"];
+const MESSY_COLUMNS = ["npwp_penerima", "dpp", "tanggal_pemotongan"];
 
-async function post(path: string, body: unknown): Promise<Response> {
-  const res = await fetch(`${API}${path}`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-  });
-  if (!res.ok) throw new Error(`API error ${res.status}`);
-  return res;
-}
-
-async function generateXml(rows: Row[]): Promise<string> {
-  const res = await post("/xml/ebupot", {
-    bukti_potong: rows,
-    pemotong_npwp: "0098765432109000",
-    pemotong_nama: "PT Contoh",
-    masa: 1,
-    tahun: 2026,
-  });
-  return res.text();
-}
-
-const rupiah = (n: number) => n.toLocaleString("id-ID");
 const primaryButton =
   "rounded-lg bg-[var(--primary)] px-5 py-3 text-sm font-semibold text-white hover:bg-[var(--primary-dark)] disabled:cursor-not-allowed disabled:bg-gray-300";
 const field =
@@ -92,8 +50,8 @@ export default function DemoPage() {
   const [message, setMessage] = useState(SAMPLE_ERRORS[0]);
   const [decoded, setDecoded] = useState<Decoded | null>(null);
   const [unknownError, setUnknownError] = useState("");
-  const [cleaned, setCleaned] = useState<{ npwp: string; tanggal: string }[] | null>(null);
-  const [validation, setValidation] = useState<Validation | null>(null);
+  const [cleaned, setCleaned] = useState<string[][] | null>(null);
+  const [validation, setValidation] = useState<CheckResult | null>(null);
 
   const [nama, setNama] = useState("");
   const [klien, setKlien] = useState("");
@@ -120,29 +78,21 @@ export default function DemoPage() {
 
   const decode = () =>
     run(async () => {
-      const result: Decoded = await (await post("/decode-error", { error_message: message })).json();
+      const result = await decodeError(message);
       setDecoded(result);
       if (!result.matched) setUnknownError(message.trim());
     });
 
   const clean = () =>
     run(async () => {
-      const doc = new DOMParser().parseFromString(await generateXml(MESSY_ROWS), "application/xml");
-      const items = Array.from(doc.getElementsByTagName("BuktiPotong"));
+      const { xml } = await checkRows("bppu", MESSY_ROWS, PAYER, 1, 2026);
+      const items = Array.from(new DOMParser().parseFromString(xml || "", "application/xml").getElementsByTagName("Bpu"));
       if (items.length !== MESSY_ROWS.length) throw new Error("Unexpected XML");
-      setCleaned(
-        items.map((item) => ({
-          npwp: item.getElementsByTagName("NPWP")[0]?.textContent || "",
-          tanggal: item.getElementsByTagName("TanggalBP")[0]?.textContent || "",
-        }))
-      );
+      setCleaned(items.map((item) => CLEANED_TAGS.map((tag) => item.getElementsByTagName(tag)[0]?.textContent || "")));
     });
 
   const validate = () =>
-    run(async () => {
-      const xml = await generateXml(FAULTY_ROWS);
-      setValidation(await (await post("/validate", { xml_content: xml, type: "ebupot" })).json());
-    });
+    run(async () => setValidation(await checkRows("bppu", FAULTY_ROWS, PAYER, 1, 2026)));
 
   const waText = [
     "Halo Pajakia, saya sudah mencoba demo dan tertarik ikut pilot.",
@@ -238,22 +188,21 @@ export default function DemoPage() {
               <div>
                 <h1 className="text-2xl font-extrabold">Format Excel berantakan? Dirapikan otomatis.</h1>
                 <p className="mt-2 text-sm text-[var(--text-secondary)]">
-                  Data fiktif ini memakai NPWP 15 digit, titik dan strip, serta format tanggal yang berbeda-beda.
+                  Data fiktif ini memakai NPWP 15 digit serta format rupiah dan tanggal yang berbeda-beda.
                 </p>
               </div>
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-sm">
                   <thead className="border-b border-[var(--border)] text-xs text-[var(--text-secondary)]">
-                    <tr><th className="py-2 pr-4">Penerima</th><th className="py-2 pr-4">NPWP</th><th className="py-2">Tanggal</th></tr>
+                    <tr><th className="py-2 pr-4">NPWP</th><th className="py-2 pr-4">DPP</th><th className="py-2">Tanggal</th></tr>
                   </thead>
                   <tbody className="divide-y divide-[var(--border)]">
                     {MESSY_ROWS.map((r, i) => (
-                      <tr key={r.nomor_bukti_potong}>
-                        <td className="py-3 pr-4 font-medium">{r.nama_penerima}</td>
-                        {[[r.npwp_penerima, cleaned?.[i].npwp], [r.tanggal_bukti_potong, cleaned?.[i].tanggal]].map(([before, after]) => (
-                          <td key={before} className="whitespace-nowrap py-3 pr-4 font-mono text-xs">
-                            <div className={after ? "text-gray-500 line-through" : ""}>{before}</div>
-                            {after && <div className="mt-1 font-bold text-green-700">{after}</div>}
+                      <tr key={r.nomor_dokumen}>
+                        {MESSY_COLUMNS.map((column, c) => (
+                          <td key={column} className="whitespace-nowrap py-3 pr-3 font-mono text-xs">
+                            <div className={cleaned ? "text-gray-500 line-through" : ""}>{r[column]}</div>
+                            {cleaned && <div className="mt-1 font-bold text-green-700">{cleaned[i][c]}</div>}
                           </td>
                         ))}
                       </tr>
@@ -266,8 +215,8 @@ export default function DemoPage() {
               </button>
               {cleaned && (
                 <p role="status" className="rounded-lg bg-blue-50 p-4 text-sm">
-                  Data sudah seragam dan diubah menjadi XML. Format XML ini masih <strong>prototipe</strong> dan belum diuji
-                  dengan upload ke Coretax. Pada masa pilot, kami sesuaikan dengan template Excel Anda.
+                  Data sudah seragam dan masuk ke XML dengan struktur template resmi DJP (BPPU v3). File ini{" "}
+                  <strong>belum diuji dengan impor langsung ke Coretax</strong>; itu kami lakukan bersama peserta pilot.
                 </p>
               )}
             </>
@@ -278,23 +227,20 @@ export default function DemoPage() {
               <div>
                 <h1 className="text-2xl font-extrabold">Temukan kesalahan sebelum upload</h1>
                 <p className="mt-2 text-sm text-[var(--text-secondary)]">
-                  Ada tiga kesalahan di data fiktif ini. Bisa menemukannya sebelum validator?
+                  Ada tiga kesalahan di data BPPU fiktif ini. Bisa menemukannya sebelum validator?
                 </p>
               </div>
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-sm">
                   <thead className="border-b border-[var(--border)] text-xs text-[var(--text-secondary)]">
-                    <tr>{["No.", "Penerima", "Kode", "DPP", "Tarif", "PPh"].map((h) => <th key={h} className="py-2 pr-4">{h}</th>)}</tr>
+                    <tr>{["NPWP", "Kode", "No. dokumen"].map((h) => <th key={h} className="py-2 pr-4">{h}</th>)}</tr>
                   </thead>
                   <tbody className="divide-y divide-[var(--border)]">
                     {FAULTY_ROWS.map((r) => (
-                      <tr key={r.nama_penerima} className="whitespace-nowrap">
-                        <td className="py-3 pr-4">{r.nomor_bukti_potong}</td>
-                        <td className="py-3 pr-4 font-medium">{r.nama_penerima}</td>
-                        <td className="py-3 pr-4">{r.kode_objek_pajak || "(kosong)"}</td>
-                        <td className="py-3 pr-4">{rupiah(r.penghasilan_bruto)}</td>
-                        <td className="py-3 pr-4">{r.tarif}%</td>
-                        <td className="py-3">{rupiah(r.pph_dipotong)}</td>
+                      <tr key={r.npwp_penerima} className="whitespace-nowrap font-mono text-xs">
+                        <td className="py-3 pr-4">{r.npwp_penerima}</td>
+                        <td className="py-3 pr-4">{r.kode_objek_pajak}</td>
+                        <td className="py-3">{r.nomor_dokumen || "(kosong)"}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -303,19 +249,7 @@ export default function DemoPage() {
               <button onClick={validate} disabled={busy} className={primaryButton}>
                 {busy ? "Memeriksa..." : "Periksa data"}
               </button>
-              {validation && (
-                <div role="status" className="space-y-2">
-                  <p className="text-sm font-bold">
-                    {validation.errors.length + validation.warnings.length} masalah ditemukan dari {validation.total_records} bukti potong
-                  </p>
-                  {[...validation.errors, ...validation.warnings].map((issue) => (
-                    <div key={issue.code + issue.location} className="rounded-lg bg-red-50 p-3 text-sm">
-                      <div className="font-semibold text-red-800">{issue.label}</div>
-                      <div className="mt-1 text-xs text-red-800">Lokasi: {issue.location}. {issue.fix}</div>
-                    </div>
-                  ))}
-                </div>
-              )}
+              {validation && <IssueList result={validation} />}
             </>
           )}
 

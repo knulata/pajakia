@@ -125,12 +125,6 @@ export default function LoginPage() {
           )}
         </div>
 
-        {/* Trust signals */}
-        <div className="mt-6 flex items-center justify-center gap-4 text-xs text-[var(--text-secondary)]">
-          <span>🔒 Enkripsi AES-256</span>
-          <span>📋 Audit log lengkap</span>
-        </div>
-
         {/* Back to home */}
         <div className="mt-4 text-center">
           <Link href="/" className="text-sm text-[var(--text-secondary)] hover:text-[var(--primary)]">
