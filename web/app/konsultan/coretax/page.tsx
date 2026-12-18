@@ -95,6 +95,11 @@ export default function CoretaxPage() {
     );
   }
 
+  // The homepage links straight to the Error Decoder
+  useEffect(() => {
+    if (window.location.hash === "#decoder") openTab("decoder");
+  }, []);
+
   async function run(action: () => Promise<void>) {
     setBusy(true);
     setError("");
