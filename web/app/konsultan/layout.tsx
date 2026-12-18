@@ -22,6 +22,8 @@ export default function ConsultantLayout({
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
+  // Visitors use the Coretax tools for real work, so the sample-data dashboard stays out of sight there
+  const isTool = pathname.startsWith("/konsultan/coretax");
 
   return (
     <div className="min-h-screen bg-[var(--bg)]">
@@ -36,6 +38,12 @@ export default function ConsultantLayout({
             </svg>
             <span className="text-xl font-extrabold text-[var(--primary)]">Pajakia</span>
           </Link>
+          {isTool ? (
+            <div className="flex items-center gap-5 text-sm font-semibold text-[var(--text-secondary)]">
+              <Link href="/demo" className="hover:text-[var(--text)]">Demo</Link>
+              <Link href="/kalkulator" className="hover:text-[var(--text)]">Kalkulator</Link>
+            </div>
+          ) : (
           <div className="flex items-center gap-4">
             <Link
               href="/konsultan/activity"
@@ -50,10 +58,12 @@ export default function ConsultantLayout({
               K
             </div>
           </div>
+          )}
         </div>
       </nav>
 
       <div className="mx-auto max-w-7xl px-6 py-6">
+        {!isTool && <>
         <div className="mb-6 flex gap-1 overflow-x-auto rounded-lg bg-gray-100 p-1">
           {navItems.map((item) => {
             const isActive =
@@ -101,6 +111,8 @@ export default function ConsultantLayout({
             </div>
           </div>
         </div>
+
+        </>}
 
         {children}
       </div>

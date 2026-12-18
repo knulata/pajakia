@@ -282,7 +282,7 @@ export default function CoretaxPage() {
 
           <div className="grid gap-3 sm:grid-cols-3">
             <label className="text-sm font-medium">
-              4. NPWP pemotong
+              {upload ? 4 : 3}. NPWP pemotong
               <input value={npwp} onChange={(e) => { setNpwp(e.target.value); setGenerated(null); }} inputMode="numeric" className={`mt-1 ${field}`} />
             </label>
             <label className="text-sm font-medium">
