@@ -375,7 +375,6 @@ export default function Home() {
           </div>
           <div className="flex gap-6 text-sm text-[var(--text-secondary)]">
             <Link href="/kalkulator" className="hover:text-[var(--text)]">Kalkulator</Link>
-            <Link href="/konsultan" className="hover:text-[var(--text)]">Dashboard</Link>
             <Link href="https://wa.me/628131102445" className="hover:text-[var(--text)]">WhatsApp</Link>
           </div>
         </div>
