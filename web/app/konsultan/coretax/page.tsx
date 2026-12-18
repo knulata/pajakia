@@ -1,21 +1,22 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import ColumnMapper from "../../components/ColumnMapper";
+import BatchTool from "../../components/BatchTool";
 import IssueList from "../../components/IssueList";
+import LayoutEditor from "../../components/LayoutEditor";
 import {
-  FORMS, checkRows, decodeError, downloadTemplate, downloadText, fetchChecks, validateXml,
+  FORMS, MONTHS, checkRows, decodeError, downloadTemplate, downloadText, fetchChecks, validateXml,
   type Check, type CheckResult, type Decoded, type Kind,
 } from "../../lib/ebupot";
 import {
-  bestSheet, buildRows, findHeaderRow, forgetLayout, guessMapping, headersOf, readWorkbook, recallLayout, rememberLayout,
-  type Mapping, type Sheet,
+  arrange, bestSheet, buildRows, readWorkbook, rememberLayout, titlesOf, type Upload,
 } from "../../lib/spreadsheet";
 
-type Tab = "generator" | "validator" | "decoder" | "checks";
+type Tab = "generator" | "batch" | "validator" | "decoder" | "checks";
 
 const TABS: { id: Tab; label: string }[] = [
   { id: "generator", label: "Generator XML" },
+  { id: "batch", label: "Banyak Klien" },
   { id: "validator", label: "Validator" },
   { id: "decoder", label: "Error Decoder" },
   { id: "checks", label: "Daftar Pemeriksaan" },
@@ -38,9 +39,6 @@ const SAMPLE_CSV = [
   ";TOTAL;;;;;17.500.000;;",
 ].join("\n");
 
-type Upload = { sheets: Sheet[]; sheet: number; headerRow: number; mapping: Mapping; remembered: boolean };
-
-const MONTHS = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"];
 const THIS_YEAR = new Date().getFullYear();
 const field = "w-full rounded-lg border border-[var(--border)] bg-white px-3 py-2 text-sm";
 const primary =
@@ -53,6 +51,7 @@ const messageOf = (e: unknown) => (e instanceof Error ? e.message : "Terjadi kes
 
 export default function CoretaxPage() {
   const [tab, setTab] = useState<Tab>("generator");
+  const [batchOpened, setBatchOpened] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -66,7 +65,6 @@ export default function CoretaxPage() {
   const rowsInput = useRef<HTMLInputElement>(null);
 
   const sheet = upload?.sheets[upload.sheet];
-  const headers = useMemo(() => (sheet && upload ? headersOf(sheet, upload.headerRow) : []), [sheet, upload]);
   const built = useMemo(() => (sheet && upload ? buildRows(sheet, upload.headerRow, upload.mapping, kind) : null), [sheet, upload, kind]);
   const unmapped = upload ? FORMS[kind].required.some((f) => upload.mapping[f].type === "empty") : true;
   const ready = Boolean(built?.rows.length && !built.damaged.length && !unmapped && npwp.trim());
@@ -86,18 +84,24 @@ export default function CoretaxPage() {
     fetchChecks().then(setChecks).catch(() => setError("Daftar tidak bisa dimuat. Buka ulang tab ini sebentar lagi."));
   }, [tab, checks]);
 
-  function openTab(next: Tab) {
+  function selectTab(next: Tab) {
     setError("");
     setTab(next);
+    if (next === "batch") setBatchOpened(true);
+  }
+
+  function openTab(next: Tab) {
+    selectTab(next);
     // The tools sit below the fold
     requestAnimationFrame(() =>
       document.getElementById("coretax-tools")?.scrollIntoView({ behavior: "smooth", block: "start" })
     );
   }
 
-  // The homepage links straight to the Error Decoder
+  // The homepage links straight to these tools
   useEffect(() => {
     if (window.location.hash === "#decoder") openTab("decoder");
+    if (window.location.hash === "#banyak-klien") openTab("batch");
   }, []);
 
   async function run(action: () => Promise<void>) {
@@ -110,13 +114,6 @@ export default function CoretaxPage() {
     } finally {
       setBusy(false);
     }
-  }
-
-  /** Choose the header row and columns for a sheet, reusing a remembered layout when there is one. */
-  function arrange(sheets: Sheet[], index: number, forKind: Kind, headerRow = findHeaderRow(sheets[index], forKind)): Upload {
-    const titles = headersOf(sheets[index], headerRow);
-    const saved = recallLayout(titles, forKind);
-    return { sheets, sheet: index, headerRow, mapping: saved ?? guessMapping(titles, forKind), remembered: Boolean(saved) };
   }
 
   function change(next: Upload | null) {
@@ -160,7 +157,7 @@ export default function CoretaxPage() {
       if (!upload || !built) return;
       const result = await checkRows(kind, built.rows, npwp, masa, tahun);
       setGenerated(result);
-      if (result.is_valid) rememberLayout(headers, kind, upload.mapping);
+      if (result.is_valid) rememberLayout(titlesOf(upload), kind, upload.mapping);
       if (result.xml) downloadText(result.xml, `${kind}_${tahun}${String(masa).padStart(2, "0")}.xml`);
     });
 
@@ -200,7 +197,7 @@ export default function CoretaxPage() {
         {TABS.map((t) => (
           <button
             key={t.id}
-            onClick={() => { setError(""); setTab(t.id); }}
+            onClick={() => selectTab(t.id)}
             className={`whitespace-nowrap rounded-md px-4 py-2 text-sm font-medium transition-colors ${
               tab === t.id ? "bg-white shadow-sm" : "text-[var(--text-secondary)] hover:text-[var(--text)]"
             }`}
@@ -211,6 +208,9 @@ export default function CoretaxPage() {
       </div>
 
       {error && <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-800">{error}</p>}
+
+      {/* Stays mounted once opened, so a list of client files survives a look at another tab */}
+      {batchOpened && <div className={tab === "batch" ? "" : "hidden"}><BatchTool /></div>}
 
       {tab === "generator" && (
         <div className={card}>
@@ -245,38 +245,7 @@ export default function CoretaxPage() {
           {upload && sheet && built && (
             <fieldset className="min-w-0 space-y-4 rounded-lg border border-[var(--border)] p-4">
               <legend className="px-1 text-sm font-medium">3. Cocokkan kolom</legend>
-              {upload.remembered && (
-                <p className="rounded-lg bg-blue-50 p-3 text-sm">
-                  Susunan kolom ini sudah dikenal dari file sebelumnya.{" "}
-                  <button
-                    onClick={() => { forgetLayout(headers, kind); change(arrange(upload.sheets, upload.sheet, kind, upload.headerRow)); }}
-                    className="font-semibold text-[var(--primary)] underline"
-                  >
-                    Cocokkan ulang
-                  </button>
-                </p>
-              )}
-              <div className="grid gap-3 sm:grid-cols-2">
-                {upload.sheets.length > 1 && (
-                  <label className="text-sm font-medium">
-                    Sheet
-                    <select value={upload.sheet} onChange={(e) => change(arrange(upload.sheets, Number(e.target.value), kind))} className={`mt-1 ${field}`}>
-                      {upload.sheets.map((s, i) => <option key={s.name} value={i}>{s.name}</option>)}
-                    </select>
-                  </label>
-                )}
-                <label className="text-sm font-medium">
-                  Baris judul kolom
-                  <select value={upload.headerRow} onChange={(e) => change(arrange(upload.sheets, upload.sheet, kind, Number(e.target.value)))} className={`mt-1 ${field}`}>
-                    {[...sheet.rows].slice(0, 40).map(([r, cells]) => (
-                      <option key={r} value={r}>
-                        Baris {r + 1}: {[...cells.values()].slice(0, 4).map((c) => c.value).join(", ").slice(0, 50)}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              </div>
-              <ColumnMapper kind={kind} headers={headers} mapping={upload.mapping} built={built} onChange={(mapping) => change({ ...upload, mapping })} />
+              <LayoutEditor kind={kind} upload={upload} built={built} onChange={change} />
             </fieldset>
           )}
 

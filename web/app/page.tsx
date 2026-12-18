@@ -22,14 +22,6 @@ const PLANS = [
   { name: "Enterprise", price: "Rp 1,5jt", clients: "Hingga 100+ klien" },
 ];
 
-const PLANNED = [
-  "Memproses file banyak klien sekaligus",
-  "Rekonsiliasi bukti potong",
-  "Akun dan penyimpanan data klien",
-  "Dokumen masuk lewat WhatsApp",
-  "e-Faktur dan bukti potong lainnya",
-];
-
 /* One highlighter colour per value, so it can be followed from the Excel file to the XML */
 const MARK = { npwp: "bg-[#ffe27a]", dpp: "bg-[#a9ecc6]", tanggal: "bg-[#ffc3d4]" };
 
@@ -183,6 +175,30 @@ function DecoderPhone() {
   );
 }
 
+function ClientsPicture() {
+  const clients = [
+    { name: "PT Contoh Satu", note: "12 bukti potong", state: "XML siap", tone: "text-[#1b7443]" },
+    { name: "CV Contoh Dua", note: "8 bukti potong", state: "XML siap", tone: "text-[#1b7443]" },
+    { name: "PT Contoh Tiga", note: "Nomor dokumen kosong di baris 5", state: "1 kesalahan", tone: "text-[#b01f1f]" },
+  ];
+  return (
+    <div className="rounded-lg bg-[#dfe9ff] p-5 sm:p-8">
+      <div className="divide-y divide-[var(--border)] rounded-md bg-white px-5 shadow-md">
+        {clients.map((c) => (
+          <div key={c.name} className="flex items-center justify-between gap-4 py-4">
+            <div>
+              <p className="font-bold">{c.name}</p>
+              <p className="text-sm text-[var(--text-secondary)]">{c.note}</p>
+            </div>
+            <p className={`shrink-0 text-sm font-bold ${c.tone}`}>{c.state}</p>
+          </div>
+        ))}
+      </div>
+      <p className="mt-4 rounded-md bg-[var(--primary)] py-3 text-center font-bold text-white">Download ZIP (2 XML)</p>
+    </div>
+  );
+}
+
 const STEPS = [
   { title: "Upload Excel dari klien", desc: "Susunan kolomnya boleh berbeda-beda. Tidak perlu disalin ke template dulu.", picture: <FilesPicture /> },
   { title: "Periksa pencocokan kolom", desc: "Pajakia menyarankan kolom yang sesuai. Anda yang memastikan sudah benar.", picture: <MatchPicture /> },
@@ -288,36 +304,34 @@ export default function Home() {
         </div>
       </section>
 
-      <section className="mx-auto grid max-w-6xl gap-14 px-6 py-24 md:grid-cols-2">
-        <div>
-          <h2 className="text-3xl font-extrabold tracking-tight">Juga bisa dipakai hari ini</h2>
-          <dl className="mt-6 space-y-6">
-            <div>
-              <dt className="text-lg font-bold">Validator</dt>
-              <dd className="mt-1 leading-relaxed text-[var(--text-secondary)]">
-                Sudah punya file XML? Temukan kolom kosong, kode objek pajak yang salah, dan NPWP yang rusak sebelum upload.
-              </dd>
-            </div>
-            <div>
-              <dt className="text-lg font-bold">
-                <Link href="/kalkulator" className={`text-[var(--primary)] underline underline-offset-4 ${focus}`}>Kalkulator PPh 21</Link>
-              </dt>
-              <dd className="mt-1 leading-relaxed text-[var(--text-secondary)]">Hitung PPh 21 setahun lengkap dengan rincian per lapisan tarif.</dd>
-            </div>
-          </dl>
+      <section className="mx-auto max-w-6xl px-6 py-24">
+        <div className="grid items-center gap-12 lg:grid-cols-2">
+          <div>
+            <h2 className="text-3xl font-extrabold tracking-tight md:text-4xl">Banyak klien, sekali kerja</h2>
+            <p className="mt-5 max-w-lg text-lg leading-relaxed text-[var(--text-secondary)]">
+              Pilih semua Excel klien sekaligus. Anda langsung melihat klien mana yang siap dan mana yang datanya perlu diperbaiki.
+              Semua XML yang siap didownload dalam satu ZIP.
+            </p>
+            <Link href="/konsultan/coretax#banyak-klien" className={`mt-8 inline-block rounded-lg bg-[var(--primary)] px-6 py-3.5 font-bold text-white hover:bg-[var(--primary-dark)] ${focus}`}>
+              Coba Banyak Klien
+            </Link>
+          </div>
+          <div role="img" aria-label="Contoh daftar klien: dua XML siap, satu klien perlu memperbaiki nomor dokumen."><ClientsPicture /></div>
         </div>
-        <div>
-          <h2 className="text-3xl font-extrabold tracking-tight">Sedang direncanakan</h2>
-          <ul className="mt-6 space-y-3 text-[var(--text-secondary)]">
-            {PLANNED.map((item) => (
-              <li key={item} className="flex gap-3">
-                <span aria-hidden="true" className="mt-1 h-4 w-4 shrink-0 rounded-sm border-2 border-[#a9b9d6]" />
-                {item}
-              </li>
-            ))}
-          </ul>
-          <p className="mt-5 text-sm">Belum tersedia. Urutannya ditentukan oleh masukan pengguna.</p>
-        </div>
+        <dl className="mt-20 grid gap-10 border-t border-[var(--border)] pt-12 md:grid-cols-2">
+          <div>
+            <dt className="text-lg font-bold">Validator</dt>
+            <dd className="mt-1 leading-relaxed text-[var(--text-secondary)]">
+              Sudah punya file XML? Temukan kolom kosong, kode objek pajak yang salah, dan NPWP yang rusak sebelum upload.
+            </dd>
+          </div>
+          <div>
+            <dt className="text-lg font-bold">
+              <Link href="/kalkulator" className={`text-[var(--primary)] underline underline-offset-4 ${focus}`}>Kalkulator PPh 21</Link>
+            </dt>
+            <dd className="mt-1 leading-relaxed text-[var(--text-secondary)]">Hitung PPh 21 setahun lengkap dengan rincian per lapisan tarif.</dd>
+          </div>
+        </dl>
       </section>
 
       <section className="scroll-mt-16 bg-[var(--bg)]" id="harga">

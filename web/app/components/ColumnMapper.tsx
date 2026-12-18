@@ -3,9 +3,9 @@ import { fieldsOf, type Built, type Mapping, type Source } from "../lib/spreadsh
 
 const control = "w-full rounded-lg border border-[var(--border)] bg-white px-3 py-2 text-sm";
 
-type Props = { kind: Kind; headers: string[]; mapping: Mapping; built: Built; onChange: (mapping: Mapping) => void };
+type Props = { kind: Kind; headers: string[]; mapping: Mapping; built: Built; idPrefix?: string; onChange: (mapping: Mapping) => void };
 
-export default function ColumnMapper({ kind, headers, mapping, built, onChange }: Props) {
+export default function ColumnMapper({ kind, headers, mapping, built, idPrefix = "map", onChange }: Props) {
   const { required } = FORMS[kind];
   const columns = headers.map((title, i) => ({ title, i })).filter((c) => c.title);
   const missing = required.filter((f) => mapping[f].type === "empty");
@@ -18,13 +18,13 @@ export default function ColumnMapper({ kind, headers, mapping, built, onChange }
     return (
       <div key={field} className="grid gap-2 py-3 sm:grid-cols-2 sm:gap-4">
         <div className="text-sm">
-          <label htmlFor={`map-${field}`} className="font-medium">{label}</label>
+          <label htmlFor={`${idPrefix}-${field}`} className="font-medium">{label}</label>
           {needed && source.type === "empty" && <span className="ml-2 font-semibold text-red-700">Pilih kolom</span>}
           {hint && <p className="text-xs text-[var(--text-secondary)]">{hint}</p>}
         </div>
         <div className="space-y-2">
           <select
-            id={`map-${field}`}
+            id={`${idPrefix}-${field}`}
             className={control}
             value={source.type === "column" ? `c${source.column}` : source.type}
             onChange={(e) => {

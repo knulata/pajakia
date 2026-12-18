@@ -215,3 +215,39 @@ export function forgetLayout(headers: string[], kind: Kind) {
     localStorage.setItem(STORE, JSON.stringify(layouts().filter(([k]) => k !== signature(headers, kind))));
   } catch {}
 }
+
+// ── One uploaded file: its sheets, the chosen header row and the column mapping ──
+
+export type Upload = { sheets: Sheet[]; sheet: number; headerRow: number; mapping: Mapping; remembered: boolean };
+
+export const titlesOf = (upload: Upload) => headersOf(upload.sheets[upload.sheet], upload.headerRow);
+
+/** Choose the header row and columns for a sheet, reusing a remembered layout when there is one. */
+export function arrange(sheets: Sheet[], index: number, kind: Kind, headerRow = findHeaderRow(sheets[index], kind)): Upload {
+  const titles = headersOf(sheets[index], headerRow);
+  const saved = recallLayout(titles, kind);
+  return { sheets, sheet: index, headerRow, mapping: saved ?? guessMapping(titles, kind), remembered: Boolean(saved) };
+}
+
+/** Copy a confirmed layout to another file with the same columns, without client-specific values. */
+export const copyLayout = (mapping: Mapping, kind: Kind): Mapping => ({ ...guessMapping([], kind), ...safeToRemember(mapping) });
+
+export const sameLayout = (a: Upload, b: Upload, kind: Kind) => signature(titlesOf(a), kind) === signature(titlesOf(b), kind);
+
+/** The client's own NPWP, when a line above the table states exactly one. */
+export function findOwnNpwp(upload: Upload): string {
+  const found = new Set<string>();
+  for (const [r, cells] of upload.sheets[upload.sheet].rows) {
+    if (r >= upload.headerRow) break;
+    const line = [...cells.values()];
+    if (!line.some((c) => /npwp/i.test(String(c.value)))) continue;
+    for (const cell of line) {
+      if (cell.damaged) continue;
+      for (const match of cell.id.match(/\d[\d.\s-]{13,22}\d/g) ?? []) {
+        const digits = match.replace(/\D/g, "");
+        if (digits.length === 15 || digits.length === 16) found.add(digits);
+      }
+    }
+  }
+  return found.size === 1 ? [...found][0] : "";
+}

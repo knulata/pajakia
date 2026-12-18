@@ -25,6 +25,8 @@ export type CheckResult = {
 export type Decoded = { matched: boolean; title: string; explanation: string; fix: string; severity: string };
 export type Check = { code: string; label: string; fix: string };
 
+export const MONTHS = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"];
+
 export const FORMS: Record<Kind, { name: string; required: string[]; optional: string[]; sample: string[] }> = {
   bppu: {
     name: "BPPU (PPh Unifikasi)",
@@ -128,8 +130,11 @@ export async function fetchChecks(): Promise<Check[]> {
   return (await res.json()).errors;
 }
 
-export function downloadText(content: string, filename: string) {
-  const url = URL.createObjectURL(new Blob([content], { type: "application/xml" }));
+export const downloadText = (content: string, filename: string) =>
+  downloadBlob(new Blob([content], { type: "application/xml" }), filename);
+
+export function downloadBlob(blob: Blob, filename: string) {
+  const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;
   link.download = filename;
