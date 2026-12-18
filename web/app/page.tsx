@@ -18,7 +18,7 @@ function PajakiaLogo({ size = 24 }: { size?: number }) {
 const TOOLS = [
   {
     title: "Excel ke XML",
-    desc: "Buat file impor BPPU dan BP21 dengan struktur template resmi DJP. NPWP 15 digit, format rupiah, dan tanggal dirapikan.",
+    desc: "Pakai Excel apa pun dari klien. Pajakia mencocokkan kolomnya, merapikan data, dan membuat XML BPPU atau BP21.",
   },
   {
     title: "Validator",
@@ -36,7 +36,6 @@ const TOOLS = [
 
 const PLANNED = [
   "Memproses file banyak klien sekaligus",
-  "Memakai format Excel Anda sendiri",
   "Rekonsiliasi bukti potong",
   "Akun dan penyimpanan data klien",
   "Dokumen masuk lewat WhatsApp",
@@ -74,7 +73,7 @@ export default function Home() {
               href="/konsultan/coretax"
               className="rounded-lg bg-[var(--primary)] px-4 py-2 text-sm font-semibold text-white hover:bg-[var(--primary-dark)]"
             >
-              Buka Alat
+              Coba Gratis
             </Link>
           </div>
         </div>
@@ -102,7 +101,7 @@ export default function Home() {
               href="/konsultan/coretax"
               className="rounded-xl border-2 border-[var(--border)] px-8 py-4 text-center text-lg font-bold hover:border-[var(--primary)] hover:text-[var(--primary)]"
             >
-              Buka Alat Coretax
+              Buat XML Sekarang
             </Link>
           </div>
         </div>
@@ -143,7 +142,7 @@ export default function Home() {
         <div>
           <h2 className="mb-6 text-3xl font-extrabold">Cara kerja</h2>
           <ol className="list-decimal space-y-4 pl-5">
-            <li>Isi template Excel BPPU atau BP21, lalu pilih filenya.</li>
+            <li>Upload Excel dari klien dan periksa pencocokan kolomnya.</li>
             <li>Pajakia merapikan format dan menunjukkan baris yang perlu diperbaiki.</li>
             <li>Download XML, lalu impor sendiri di Coretax.</li>
             <li>Kalau ditolak, tempel pesan errornya di Error Decoder.</li>

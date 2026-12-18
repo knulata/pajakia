@@ -25,8 +25,6 @@ export type CheckResult = {
 export type Decoded = { matched: boolean; title: string; explanation: string; fix: string; severity: string };
 export type Check = { code: string; label: string; fix: string };
 
-const ID_COLUMNS = ["npwp_penerima", "id_tku_penerima", "id_tku_pemotong"];
-
 export const FORMS: Record<Kind, { name: string; required: string[]; optional: string[]; sample: string[] }> = {
   bppu: {
     name: "BPPU (PPh Unifikasi)",
@@ -45,6 +43,34 @@ export const FORMS: Record<Kind, { name: string; required: string[]; optional: s
     optional: ["deemed", "id_tku_penerima", "fasilitas", "id_tku_pemotong"],
     sample: ["0012345678901000", "TK/0", "21-100-07", "10000000", "5", "Contract", "K-001", "15/01/2026", "31/01/2026"],
   },
+};
+
+const DOCUMENTS: [string, string][] = [
+  ["CommercialInvoice", "Invoice / surat tagihan"], ["TaxInvoice", "Faktur pajak"], ["Contract", "Kontrak"],
+  ["PaymentProof", "Bukti pembayaran"], ["StatementLetter", "Surat pernyataan"], ["Announcement", "Pengumuman"],
+  ["CurrentAccount", "Jasa giro"], ["Decree", "Surat keputusan"], ["DeedOfEngagement", "Akta perjanjian"],
+  ["DeedOfGeneral", "Akta RUPS"], ["TradeConfirmation", "Trade confirmation"], ["TaxRegulationDoc", "Dokumen perpajakan"],
+  ["OtherFacilityDoc", "Dokumen fasilitas lainnya"], ["Other", "Lainnya"],
+];
+const same = (values: string[]) => values.map((v): [string, string] => [v, v]);
+
+export const FIELD_INFO: Record<string, { label: string; hint?: string; options?: [string, string][] }> = {
+  npwp_penerima: { label: "NPWP/NIK penerima" },
+  kode_objek_pajak: { label: "Kode objek pajak", hint: "Contoh: 24-104-08" },
+  dpp: { label: "DPP PPh", hint: "Nilai sebelum PPN" },
+  penghasilan_bruto: { label: "Penghasilan bruto" },
+  tarif: { label: "Tarif PPh (%)", hint: "BPPU: kalau kosong, diisi dari referensi DJP" },
+  jenis_dokumen: { label: "Jenis dokumen", options: DOCUMENTS },
+  nomor_dokumen: { label: "Nomor dokumen", hint: "Misalnya nomor invoice" },
+  tanggal_dokumen: { label: "Tanggal dokumen" },
+  tanggal_pemotongan: { label: "Tanggal pemotongan", hint: "Format DD/MM/YYYY" },
+  status_ptkp: { label: "Status PTKP", options: same(["TK/0", "TK/1", "TK/2", "TK/3", "K/0", "K/1", "K/2", "K/3"]) },
+  deemed: { label: "Deemed (%)", hint: "Kalau kosong, diisi dari referensi DJP" },
+  id_tku_penerima: { label: "ID TKU penerima", hint: "Kalau kosong: NPWP/NIK + 000000" },
+  id_tku_pemotong: { label: "ID TKU pemotong", hint: "Kalau kosong: NPWP pemotong + 000000" },
+  fasilitas: { label: "Fasilitas pajak", hint: "Kalau kosong: tanpa fasilitas. Pakai kode pada template DJP." },
+  opsi_pembayaran: { label: "Opsi pembayaran", hint: "Khusus instansi pemerintah", options: same(["N/A", "Imprest", "Direct"]) },
+  nomor_sp2d: { label: "Nomor SP2D", hint: "Khusus instansi pemerintah" },
 };
 
 const HELP = [
@@ -72,58 +98,6 @@ export function downloadTemplate(kind: Kind) {
   XLSX.utils.book_append_sheet(book, sheet, "DATA");
   XLSX.utils.book_append_sheet(book, XLSX.utils.aoa_to_sheet(HELP), "PETUNJUK");
   XLSX.writeFile(book, `template_${kind}.xlsx`);
-}
-
-function cellValue(cell: XLSX.CellObject | undefined): string | number {
-  if (!cell || cell.v === undefined || cell.v === null) return "";
-  if (cell.t === "e") throw new Error("Ada sel berisi error Excel (misalnya #N/A). Perbaiki dulu, lalu upload lagi.");
-  if (cell.t === "n") {
-    const format = String(cell.z || "");
-    if (XLSX.SSF.is_date(format)) return XLSX.SSF.format("yyyy-mm-dd", cell.v);
-    if (format.includes("%")) return Number((Number(cell.v) * 100).toFixed(6));
-    return Number(cell.v);
-  }
-  return String(cell.v).trim();
-}
-
-/** Read the first sheet. Throws a message for the user when the file cannot be used safely. */
-export async function readRows(file: File, kind: Kind): Promise<Row[]> {
-  // raw keeps CSV values as text instead of turning long NPWPs into numbers
-  const book = XLSX.read(await file.arrayBuffer(), { type: "array", raw: true, cellNF: true });
-  const sheet = book.Sheets[book.SheetNames[0]];
-  if (!sheet?.["!ref"]) throw new Error("File kosong atau tidak dapat dibaca.");
-  const range = XLSX.utils.decode_range(sheet["!ref"]);
-  const at = (r: number, c: number) => sheet[XLSX.utils.encode_cell({ r, c })] as XLSX.CellObject | undefined;
-
-  const columns: string[] = [];
-  for (let c = range.s.c; c <= range.e.c; c++) {
-    columns.push(String(at(range.s.r, c)?.v ?? "").trim().toLowerCase().replace(/\s+/g, "_"));
-  }
-  const missing = FORMS[kind].required.filter((name) => !columns.includes(name));
-  if (missing.length) {
-    throw new Error(`Kolom tidak ditemukan: ${missing.join(", ")}. Pakai template ${kind.toUpperCase()} di atas.`);
-  }
-
-  const rows: Row[] = [];
-  for (let r = range.s.r + 1; r <= range.e.r; r++) {
-    const row: Row = {};
-    columns.forEach((name, i) => {
-      if (!name) return;
-      const cell = at(r, range.s.c + i);
-      // Excel keeps 15 digits of a number, so a longer NPWP stored as a number is already wrong
-      if (ID_COLUMNS.includes(name) && cell?.t === "n" && Number(cell.v) >= 1e15) {
-        throw new Error(
-          `Baris ${r + 1}, kolom ${name}: nomor disimpan sebagai angka, jadi Excel sudah mengubah digit terakhirnya. ` +
-            "Format kolom sebagai Text, ketik ulang nomornya dari dokumen asli, lalu upload lagi."
-        );
-      }
-      const value = cellValue(cell);
-      row[name] = ID_COLUMNS.includes(name) ? String(value) : value;
-    });
-    if (Object.values(row).some((v) => v !== "")) rows.push(row);
-  }
-  if (!rows.length) throw new Error("Tidak ada baris data di dalam file.");
-  return rows;
 }
 
 async function post<T>(path: string, body: unknown): Promise<T> {

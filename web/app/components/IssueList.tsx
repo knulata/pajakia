@@ -1,8 +1,9 @@
-import type { CheckResult } from "../lib/ebupot";
+import { FIELD_INFO, type CheckResult } from "../lib/ebupot";
 
-export default function IssueList({ result }: { result: CheckResult }) {
+export default function IssueList({ result, rowNumbers }: { result: CheckResult; rowNumbers?: number[] }) {
   const issues = [...result.errors, ...result.warnings].slice(0, 100);
   const hidden = result.error_count + result.warning_count - issues.length;
+  const place = (row: number) => (rowNumbers ? `Baris ${rowNumbers[row - 1]} di Excel` : `Bukti potong ke-${row}`);
   return (
     <div role="status" className="space-y-2">
       <p className={`text-sm font-bold ${result.errors.length ? "text-red-800" : "text-[var(--text)]"}`}>
@@ -17,7 +18,7 @@ export default function IssueList({ result }: { result: CheckResult }) {
             </div>
             {(issue.row || issue.field || issue.value) && (
               <div className="mt-1 break-words text-xs">
-                {[issue.row && `Bukti potong ke-${issue.row}`, issue.field, issue.value && `isi: ${issue.value}`]
+                {[issue.row && place(issue.row), issue.field && (FIELD_INFO[issue.field]?.label ?? issue.field), issue.value && `isi: ${issue.value}`]
                   .filter(Boolean)
                   .join(", ")}
               </div>

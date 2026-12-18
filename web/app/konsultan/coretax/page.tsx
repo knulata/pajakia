@@ -1,11 +1,16 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import ColumnMapper from "../../components/ColumnMapper";
 import IssueList from "../../components/IssueList";
 import {
-  FORMS, checkRows, decodeError, downloadTemplate, downloadText, fetchChecks, readRows, validateXml,
-  type Check, type CheckResult, type Decoded, type Kind, type Row,
+  FORMS, checkRows, decodeError, downloadTemplate, downloadText, fetchChecks, validateXml,
+  type Check, type CheckResult, type Decoded, type Kind,
 } from "../../lib/ebupot";
+import {
+  bestSheet, buildRows, findHeaderRow, forgetLayout, guessMapping, headersOf, readWorkbook, recallLayout, rememberLayout,
+  type Mapping, type Sheet,
+} from "../../lib/spreadsheet";
 
 type Tab = "generator" | "validator" | "decoder" | "checks";
 
@@ -22,13 +27,18 @@ const SAMPLE_ERRORS = [
   "PPh dipotong tidak sesuai DPP x Tarif pada baris 8",
 ];
 
-// Fictional
-const SAMPLE_ROWS: Row[] = [
-  {
-    npwp_penerima: "01.234.567.8-901.000", kode_objek_pajak: "24-104-08", dpp: "10.000.000", tarif: "2",
-    jenis_dokumen: "CommercialInvoice", nomor_dokumen: "INV-001", tanggal_dokumen: "15/01/2026", tanggal_pemotongan: "31/01/2026",
-  },
-];
+// Fictional, laid out like a typical client file
+const SAMPLE_CSV = [
+  "PT CONTOH KLIEN",
+  "Rekap PPh 23 Januari 2026",
+  "",
+  "No;Nama Vendor;NPWP Vendor;No. Invoice;Tgl Invoice;Kode Objek Pajak;DPP;Tarif;Tgl Bayar",
+  "1;CV Arsitek Contoh;01.234.567.8-901.000;INV-001;15/01/2026;24-104-08;10.000.000;2%;31/01/2026",
+  "2;PT Jasa Contoh;02.345.678.9-012.000;INV-002;20/01/2026;24-104-06;7.500.000;2%;31/01/2026",
+  ";TOTAL;;;;;17.500.000;;",
+].join("\n");
+
+type Upload = { sheets: Sheet[]; sheet: number; headerRow: number; mapping: Mapping; remembered: boolean };
 
 const MONTHS = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"];
 const THIS_YEAR = new Date().getFullYear();
@@ -47,13 +57,19 @@ export default function CoretaxPage() {
   const [error, setError] = useState("");
 
   const [kind, setKind] = useState<Kind>("bppu");
-  const [rows, setRows] = useState<Row[]>([]);
+  const [upload, setUpload] = useState<Upload | null>(null);
   const [fileName, setFileName] = useState("");
   const [npwp, setNpwp] = useState("");
   const [masa, setMasa] = useState(new Date().getMonth() + 1);
   const [tahun, setTahun] = useState(THIS_YEAR);
   const [generated, setGenerated] = useState<(CheckResult & { xml: string | null }) | null>(null);
   const rowsInput = useRef<HTMLInputElement>(null);
+
+  const sheet = upload?.sheets[upload.sheet];
+  const headers = useMemo(() => (sheet && upload ? headersOf(sheet, upload.headerRow) : []), [sheet, upload]);
+  const built = useMemo(() => (sheet && upload ? buildRows(sheet, upload.headerRow, upload.mapping, kind) : null), [sheet, upload, kind]);
+  const unmapped = upload ? FORMS[kind].required.some((f) => upload.mapping[f].type === "empty") : true;
+  const ready = Boolean(built?.rows.length && !built.damaged.length && !unmapped && npwp.trim());
 
   const [xml, setXml] = useState("");
   const [xmlName, setXmlName] = useState("");
@@ -91,29 +107,43 @@ export default function CoretaxPage() {
     }
   }
 
-  function changeKind(next: Kind) {
-    setKind(next);
-    setRows([]);
-    setFileName("");
+  /** Choose the header row and columns for a sheet, reusing a remembered layout when there is one. */
+  function arrange(sheets: Sheet[], index: number, forKind: Kind, headerRow = findHeaderRow(sheets[index], forKind)): Upload {
+    const titles = headersOf(sheets[index], headerRow);
+    const saved = recallLayout(titles, forKind);
+    return { sheets, sheet: index, headerRow, mapping: saved ?? guessMapping(titles, forKind), remembered: Boolean(saved) };
+  }
+
+  function change(next: Upload | null) {
+    setUpload(next);
     setGenerated(null);
     setError("");
+  }
+
+  function changeKind(next: Kind) {
+    setKind(next);
+    change(upload && arrange(upload.sheets, bestSheet(upload.sheets, next), next));
+  }
+
+  function load(file: File, forKind: Kind) {
+    change(null);
+    setFileName(file.name);
+    run(async () => {
+      const sheets = await readWorkbook(file);
+      setUpload(arrange(sheets, bestSheet(sheets, forKind), forKind));
+    });
   }
 
   function pickRows(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     e.target.value = ""; // so the same file can be chosen again after a fix
-    if (!file) return;
-    setRows([]);
-    setGenerated(null);
-    setFileName(file.name);
-    run(async () => setRows(await readRows(file, kind)));
+    if (file) load(file, kind);
   }
 
   function fillSample() {
     openTab("generator");
-    changeKind("bppu");
-    setRows(SAMPLE_ROWS);
-    setFileName("Data contoh");
+    setKind("bppu");
+    load(new File([SAMPLE_CSV], "contoh_rekap_klien.csv"), "bppu");
     setNpwp("0098765432109000");
     setMasa(1);
     setTahun(2026);
@@ -122,8 +152,10 @@ export default function CoretaxPage() {
   const generate = () =>
     run(async () => {
       setGenerated(null);
-      const result = await checkRows(kind, rows, npwp, masa, tahun);
+      if (!upload || !built) return;
+      const result = await checkRows(kind, built.rows, npwp, masa, tahun);
       setGenerated(result);
+      if (result.is_valid) rememberLayout(headers, kind, upload.mapping);
       if (result.xml) downloadText(result.xml, `${kind}_${tahun}${String(masa).padStart(2, "0")}.xml`);
     });
 
@@ -180,8 +212,8 @@ export default function CoretaxPage() {
           <div>
             <h2 className="text-lg font-bold">Excel ke XML e-Bupot</h2>
             <p className="text-sm text-[var(--text-secondary)]">
-              NPWP 15 digit, titik dan strip, format rupiah, serta tanggal DD/MM/YYYY dirapikan. Nomor yang rusak karena Excel
-              ditolak, bukan ditebak.
+              Pakai Excel apa pun dari klien, tanpa menyalin ke template. Pajakia mencocokkan kolomnya, dan Anda memeriksanya
+              sebelum XML dibuat.
             </p>
           </div>
 
@@ -196,19 +228,56 @@ export default function CoretaxPage() {
             <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
               <span className="text-sm font-medium">2. File Excel atau CSV</span>
               <button onClick={() => downloadTemplate(kind)} className="text-sm font-semibold text-[var(--primary)] hover:underline">
-                Download template {kind.toUpperCase()}
+                Belum punya file? Download template
               </button>
             </div>
             <button onClick={() => rowsInput.current?.click()} className={dropzone}>
               <span className="font-semibold">{fileName || "Pilih file"}</span>
-              {rows.length > 0 && <span className="mt-1 block text-green-800">{rows.length} baris terbaca</span>}
             </button>
             <input ref={rowsInput} type="file" accept=".csv,.xlsx,.xls" className="hidden" onChange={pickRows} />
           </div>
 
+          {upload && sheet && built && (
+            <fieldset className="min-w-0 space-y-4 rounded-lg border border-[var(--border)] p-4">
+              <legend className="px-1 text-sm font-medium">3. Cocokkan kolom</legend>
+              {upload.remembered && (
+                <p className="rounded-lg bg-blue-50 p-3 text-sm">
+                  Susunan kolom ini sudah dikenal dari file sebelumnya.{" "}
+                  <button
+                    onClick={() => { forgetLayout(headers, kind); change(arrange(upload.sheets, upload.sheet, kind, upload.headerRow)); }}
+                    className="font-semibold text-[var(--primary)] underline"
+                  >
+                    Cocokkan ulang
+                  </button>
+                </p>
+              )}
+              <div className="grid gap-3 sm:grid-cols-2">
+                {upload.sheets.length > 1 && (
+                  <label className="text-sm font-medium">
+                    Sheet
+                    <select value={upload.sheet} onChange={(e) => change(arrange(upload.sheets, Number(e.target.value), kind))} className={`mt-1 ${field}`}>
+                      {upload.sheets.map((s, i) => <option key={s.name} value={i}>{s.name}</option>)}
+                    </select>
+                  </label>
+                )}
+                <label className="text-sm font-medium">
+                  Baris judul kolom
+                  <select value={upload.headerRow} onChange={(e) => change(arrange(upload.sheets, upload.sheet, kind, Number(e.target.value)))} className={`mt-1 ${field}`}>
+                    {[...sheet.rows].slice(0, 40).map(([r, cells]) => (
+                      <option key={r} value={r}>
+                        Baris {r + 1}: {[...cells.values()].slice(0, 4).map((c) => c.value).join(", ").slice(0, 50)}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </div>
+              <ColumnMapper kind={kind} headers={headers} mapping={upload.mapping} built={built} onChange={(mapping) => change({ ...upload, mapping })} />
+            </fieldset>
+          )}
+
           <div className="grid gap-3 sm:grid-cols-3">
             <label className="text-sm font-medium">
-              3. NPWP pemotong
+              4. NPWP pemotong
               <input value={npwp} onChange={(e) => { setNpwp(e.target.value); setGenerated(null); }} inputMode="numeric" className={`mt-1 ${field}`} />
             </label>
             <label className="text-sm font-medium">
@@ -225,13 +294,13 @@ export default function CoretaxPage() {
             </label>
           </div>
 
-          <button onClick={generate} disabled={busy || !rows.length || !npwp.trim()} className={`w-full ${primary}`}>
-            {busy ? "Memproses..." : `Periksa dan buat XML (${rows.length} bukti potong)`}
+          <button onClick={generate} disabled={busy || !ready} className={`w-full ${primary}`}>
+            {busy ? "Memproses..." : `Periksa dan buat XML (${built?.rows.length ?? 0} bukti potong)`}
           </button>
 
           {generated && (
             <>
-              <IssueList result={generated} />
+              <IssueList result={generated} rowNumbers={built?.rowNumbers} />
               <p className={`rounded-lg p-3 text-sm ${generated.xml ? "bg-green-50 text-green-800" : "bg-gray-50"}`}>
                 {generated.xml
                   ? "File XML sudah didownload. Coba impor satu bukti potong dulu di Coretax."

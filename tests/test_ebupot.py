@@ -133,6 +133,15 @@ def test_defaults_come_from_djp_reference():
     assert codes(result.errors) == ["FIELD_EMPTY"]
 
 
+def test_everyday_wording():
+    for text, code in (("Invoice", "CommercialInvoice"), ("faktur pajak", "TaxInvoice"), ("Kontrak", "Contract")):
+        xml, _ = run(jenis_dokumen=text)
+        assert f"<Document>{code}</Document>" in xml
+    for text in ("TK0", "tk-0", "TK 0", "TK/0"):
+        assert "<StatusTaxExemption>TK/0</StatusTaxExemption>" in run("bp21", status_ptkp=text)[0]
+    assert codes(run("bp21", status_ptkp="TK/9")[1].errors) == ["CHOICE_INVALID"]
+
+
 def test_payer_and_period_errors():
     assert codes(run(tin="", id_tku_pemotong="")[1].errors) == ["FIELD_EMPTY"]
     assert codes(run(month=13)[1].errors) == ["PERIOD_INVALID"]

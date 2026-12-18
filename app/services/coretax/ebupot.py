@@ -23,6 +23,14 @@ DOCUMENT_TYPES = (
     "DeedOfEngagement", "DeedOfGeneral", "Other", "OtherFacilityDoc", "PaymentProof",
     "StatementLetter", "TaxInvoice", "TaxRegulationDoc", "TradeConfirmation",
 )
+# Indonesian names, as listed in DJP's templates, plus the everyday word "invoice"
+DOCUMENT_NAMES = {
+    "pengumuman": "Announcement", "surat tagihan": "CommercialInvoice", "invoice": "CommercialInvoice",
+    "kontrak": "Contract", "jasa giro": "CurrentAccount", "akta perjanjian": "DeedOfEngagement",
+    "akta rups": "DeedOfGeneral", "lainnya": "Other", "dokumen fasilitas lainnya": "OtherFacilityDoc",
+    "bukti pembayaran": "PaymentProof", "surat pernyataan": "StatementLetter", "faktur pajak": "TaxInvoice",
+    "dokumen perpajakan": "TaxRegulationDoc",
+}
 PTKP_STATUSES = ("TK/0", "TK/1", "TK/2", "TK/3", "K/0", "K/1", "K/2", "K/3")
 PAYMENT_OPTIONS = ("N/A", "Imprest", "Direct")
 MAX_RECORDS = 5000
@@ -259,7 +267,8 @@ def build_records(kind: str, rows: list[dict], tin: str, month: int, year: int) 
             "fasilitas": _choice(row.get("fasilitas"), form.facilities, "N/A"),
             "kode_objek_pajak": code,
             "tarif": clean_rate(row.get("tarif")),
-            "jenis_dokumen": _choice(row.get("jenis_dokumen"), DOCUMENT_TYPES),
+            "jenis_dokumen": _choice(
+                DOCUMENT_NAMES.get(_text(row.get("jenis_dokumen")).lower(), row.get("jenis_dokumen")), DOCUMENT_TYPES),
             "nomor_dokumen": _text(row.get("nomor_dokumen")),
             "tanggal_dokumen": clean_date(row.get("tanggal_dokumen")),
             "id_tku_pemotong": clean_tin(row.get("id_tku_pemotong"))
@@ -274,7 +283,9 @@ def build_records(kind: str, rows: list[dict], tin: str, month: int, year: int) 
                 values["tarif"] = BPPU_CODES[code][0]
         else:
             values["penghasilan_bruto"] = clean_number(row.get("penghasilan_bruto"))
-            values["status_ptkp"] = _choice(row.get("status_ptkp"), PTKP_STATUSES)
+            # "TK0", "TK-0" and "tk 0" all mean TK/0
+            status = re.sub(r"(?i)^(tk|k)[\s/-]?([0-3])$", r"\1/\2", _text(row.get("status_ptkp")))
+            values["status_ptkp"] = _choice(status, PTKP_STATUSES)
             values["deemed"] = clean_rate(row.get("deemed"))
             if code in BP21_CODES:
                 deemed, rate, _ = BP21_CODES[code]
