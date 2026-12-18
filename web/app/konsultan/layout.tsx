@@ -93,10 +93,10 @@ export default function ConsultantLayout({
                 Mulai demo Coretax
               </Link>
               <Link
-                href="https://wa.me/628131102445?text=Halo%20Pajakia%2C%20saya%20mau%20ikut%20pilot%20konsultan%20pajak"
+                href="/demo"
                 className="rounded-lg border border-blue-300 bg-white px-3 py-2 text-xs font-semibold text-blue-800 hover:bg-blue-100"
               >
-                Ikut pilot
+                Demo terpandu
               </Link>
             </div>
           </div>
