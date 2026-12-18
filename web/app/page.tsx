@@ -131,10 +131,6 @@ export default function Home() {
               </div>
             ))}
           </div>
-          <p className="mt-10 rounded-xl border border-yellow-300 bg-yellow-50 p-4 text-sm text-yellow-900">
-            <strong>Pajakia masih versi pilot.</strong> File XML mengikuti struktur template DJP, tetapi belum diuji dengan impor
-            langsung ke Coretax. Kami mencari konsultan pajak untuk mengujinya bersama.
-          </p>
         </div>
       </section>
 
@@ -153,7 +149,7 @@ export default function Home() {
           <ul className="list-disc space-y-2 pl-5 text-[var(--text-secondary)]">
             {PLANNED.map((item) => <li key={item}>{item}</li>)}
           </ul>
-          <p className="mt-4 text-sm">Belum tersedia. Urutannya ditentukan oleh masukan peserta pilot.</p>
+          <p className="mt-4 text-sm">Belum tersedia. Urutannya ditentukan oleh masukan pengguna.</p>
         </div>
       </section>
 
@@ -161,7 +157,7 @@ export default function Home() {
         <div className="mx-auto max-w-6xl px-6 py-20">
           <h2 className="text-3xl font-extrabold">Harga</h2>
           <p className="mb-10 mt-3 max-w-2xl text-[var(--text-secondary)]">
-            Gratis 14 hari. Selama pilot, semua paket memakai alat yang sama seperti di atas; perbedaannya hanya jumlah klien.
+            Gratis 14 hari. Semua paket memakai alat yang sama. Perbedaannya hanya jumlah klien.
           </p>
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {PLANS.map((plan) => (
@@ -173,14 +169,17 @@ export default function Home() {
                 </div>
                 <p className="mt-1 text-sm">{plan.clients}</p>
                 <Link
-                  href={`https://wa.me/628131102445?text=${encodeURIComponent(`Halo Pajakia, saya konsultan pajak dan mau coba pilot paket ${plan.name}.`)}`}
+                  href={`https://wa.me/628131102445?text=${encodeURIComponent(`Halo Pajakia, saya konsultan pajak dan mau coba gratis 14 hari paket ${plan.name}.`)}`}
                   className="mt-5 block rounded-lg border border-[var(--border)] py-2.5 text-center text-sm font-semibold hover:border-[var(--primary)] hover:text-[var(--primary)]"
                 >
-                  Ikut pilot
+                  Coba 14 Hari Gratis
                 </Link>
               </div>
             ))}
           </div>
+          <p className="mt-6 text-sm text-[var(--text-secondary)]">
+            File XML mengikuti struktur template resmi DJP. Coba dulu dengan satu bukti potong.
+          </p>
         </div>
       </section>
 
