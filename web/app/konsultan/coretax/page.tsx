@@ -154,6 +154,14 @@ function downloadBlob(content: string, filename: string, type: string) {
 export default function CoretaxPage() {
   const [tab, setTab] = useState<Tab>("generator");
 
+  // Switch tab and bring the tools into view — they sit below the fold.
+  function openTab(t: Tab) {
+    setTab(t);
+    requestAnimationFrame(() =>
+      document.getElementById("coretax-tools")?.scrollIntoView({ behavior: "smooth", block: "start" })
+    );
+  }
+
   // Error Decoder state
   const [errorMsg, setErrorMsg] = useState("");
   const [decoded, setDecoded] = useState<{ title: string; explanation: string; fix: string; severity: string } | null>(null);
@@ -339,14 +347,14 @@ export default function CoretaxPage() {
           </div>
           <div className="flex flex-wrap gap-2">
             <button
-              onClick={() => setTab("decoder")}
+              onClick={() => openTab("decoder")}
               className="rounded-lg bg-emerald-600 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-700"
             >
               Buka Error Decoder
             </button>
             <button
               onClick={() => {
-                setTab("generator");
+                openTab("generator");
                 setGenPemotongNpwp("0123456789012345");
                 setGenPemotongNama("PT Contoh Konsultan Pajak");
                 setGenRows([
@@ -378,7 +386,7 @@ export default function CoretaxPage() {
         <div className="grid gap-3 md:grid-cols-3 text-sm text-[var(--text)]">
           <div className="flex items-start gap-2">
             <span className="flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-full bg-[var(--primary)] text-xs font-bold text-white">1</span>
-            <div>Upload Excel bukti potong di tab Generator → Pajakia otomatis memperbaiki NPWP &amp; tanggal → download XML siap upload.</div>
+            <div>Upload Excel bukti potong di tab Generator → Pajakia otomatis merapikan format NPWP &amp; tanggal → download XML.</div>
           </div>
           <div className="flex items-start gap-2">
             <span className="flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-full bg-[var(--primary)] text-xs font-bold text-white">2</span>
@@ -400,7 +408,7 @@ export default function CoretaxPage() {
           { label: "Manual Fix", value: "3", sub: "Perlu intervensi", color: "text-red-600" },
         ].map((s) => (
           <div key={s.label} className="rounded-xl border border-[var(--border)] bg-white p-5">
-            <div className="text-xs text-[var(--text-secondary)]">{s.label}</div>
+            <div className="text-xs text-[var(--text-secondary)]">{s.label} <span className="rounded bg-gray-100 px-1.5 py-0.5 text-[10px] font-semibold uppercase text-gray-500">contoh</span></div>
             <div className={`mt-1 text-2xl font-extrabold ${s.color}`}>{s.value}</div>
             <div className="mt-1 text-xs text-[var(--text-secondary)]">{s.sub}</div>
           </div>
@@ -408,7 +416,7 @@ export default function CoretaxPage() {
       </div>
 
       {/* Tabs */}
-      <div className="flex gap-1 rounded-lg bg-gray-100 p-1 overflow-x-auto">
+      <div id="coretax-tools" className="scroll-mt-4 flex gap-1 rounded-lg bg-gray-100 p-1 overflow-x-auto">
         {[
           { id: "generator" as Tab, label: "🛠️ Generator XML" },
           { id: "validator" as Tab, label: "✅ Validator Pra-Upload" },

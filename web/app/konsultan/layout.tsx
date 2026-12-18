@@ -87,7 +87,7 @@ export default function ConsultantLayout({
             </div>
             <div className="flex flex-wrap gap-2">
               <Link
-                href="/konsultan/coretax"
+                href="/konsultan/coretax#coretax-tools"
                 className="rounded-lg bg-[var(--primary)] px-3 py-2 text-xs font-semibold text-white hover:bg-[var(--primary-dark)]"
               >
                 Mulai demo Coretax
